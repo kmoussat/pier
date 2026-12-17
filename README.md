@@ -1,8 +1,22 @@
 # Pier
 
-Read and write external drives and Android phones on macOS: NTFS, exFAT, FAT32, ext4, and more, plus Android over MTP.
+Read and write external drives and Android phones on macOS: NTFS, exFAT, FAT32, ext4 and more, plus Android over MTP.
 
-**Status: feasibility spike. Not usable yet.** See `docs/SPIKE.md` for what has been verified so far and `docs/PLAN.md` for the plan.
+**Status: early development.** The first working piece is the **device diagnostics**: Pier explains, in plain language, why a USB drive does or does not show up, including when a management or security policy on the Mac is the likely reason. File-system drivers and Android transfer are still at the feasibility-spike stage (see `docs/SPIKE.md`, `docs/PLAN.md`).
+
+## What works today
+- `pier list`, `pier diag [--deep] [--json] [--all]`, `pier policy`: scan USB mass-storage devices, check each layer (USB bus, port and adapters, device type, macOS storage driver, disk, mount, local policies, optional SCSI self-check) and give one verdict with suggested actions. English and French strings so far.
+- `Pier.app` (SwiftUI): the same diagnosis in a window, with "Run deep check" (asks for the administrator password through the system dialog; read-only SCSI queries) and "Copy diagnostics".
+- Policy detection is read-only and never tries to bypass anything: it reads mount-control and restriction settings, notes active endpoint-security software that can enforce USB device control, and says so honestly when a policy cannot be read ("probably blocked", not "proven").
+
+## Build
+Requires the Swift 6 toolchain (Command Line Tools are enough) and `brew install libusb` for the deep check.
+
+    swift build -c release          # CLI at .build/release/pier
+    swift test                      # verdict rules
+    Scripts/build-app.sh            # dist/Pier.app, ad-hoc signed (arm64 for now)
+
+An ad-hoc signed app is not notarized: on first launch, right-click it and choose Open.
 
 ## Goals
 - One friendly Mac app (menu bar plus window) for many filesystems, read and write.

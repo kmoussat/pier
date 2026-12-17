@@ -15,3 +15,4 @@ Record every step: what, command, result, how to undo. No secrets.
 - 2026-12-17: registered platform mac-login + bin/sudo-run (see CREDENTIALS_INDEX.md and CLAUDE.md).
 - Deep SCSI check via sudo-run (root): stick healthy (16 GB, MBR, FAT32 partition); macOS creates no IOMedia. Suspect: Google Android File Transfer Agent holding the device. Details docs/DIAGNOSTICS.md.
 - Quit background USB agent and reset stick as root: no change. Web research done. Managed-Mac policy suspected (not verified). Added a local, private storage knowledge file outside this repo.
+- 2026-12-17: built PierCore (scanner, policy inspector, diagnoser), pier CLI, SwiftUI Pier.app, 8 unit tests (swift test), Scripts/build-app.sh. Verified on the SanDisk stick: deep check healthy, verdict 'probably blocked by a policy' (medium).
