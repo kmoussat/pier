@@ -49,3 +49,10 @@ Spike code: `spike/fskit-hello/` (hand-assembled host app + FSKit appex, built w
 - FSKit route: blocked until Ken joins the Apple Developer Program (about 99 USD per year, verify) and the entitlement is granted. Keep the `VolumeBackend` abstraction so it can be added later.
 - Free route for the product now: FUSE-T (kext-less) + ntfs-3g / libmtp, with an ad-hoc signed app and `.pkg`. Next spike steps: libmtp tool (needs a phone), FUSE-T + ntfs-3g on a test disk image (needs admin password for the FUSE-T pkg).
 - Open question to test: whether FUSE-T mounts work under macOS 26 for a non-root, ad-hoc signed app, and their performance.
+
+## ntfs-3g spike, part 1 (2026-12-17, before FUSE-T)
+- Homebrew's `ntfs-3g` formula is Linux-only. Plan: build from source (`tuxera/ntfs-3g` tag 2026.11.30, sha256 3a86ffaa...467d3 verified, from the Homebrew formula) against FUSE-T's libfuse. Autotools installed with brew (autoconf, automake, libtool; no sudo). Sources and build live under `spike/ntfs3g-src/` (git-ignored).
+- Built the userland tools without FUSE (`--disable-ntfs-3g --with-fuse=none`): mkntfs, ntfsfix, ntfsls, ntfscp, ntfscat, ntfsinfo, ... all compile and run natively on Apple Silicon. (`make install` fails in an install hook, harmless; binaries are used from the build tree.)
+- Made a 64 MB NTFS test image (`mkntfs -F -Q -L PIERTEST`), wrote a file with `ntfscp`, read it back with `ntfscat`, `ntfsfix -n` reports a clean volume (volume version 3.1).
+- **Baseline: macOS 26 native NTFS** (attached the image with `hdiutil attach -nomount`, `diskutil mount`): mounts as `ntfs ... read-only ... fskit`, file readable, `touch` fails with "Read-only file system". So Apple's built-in NTFS is itself an FSKit module, read-only. Image detached afterwards.
+- Pending: FUSE-T install (needs Ken's admin password in his own terminal: `brew install --cask fuse-t`), then build `ntfs-3g` with FUSE-T, mount the image read/write, copy files both ways, check checksums and speed.
