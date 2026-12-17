@@ -16,15 +16,23 @@ public enum PolicyInspector {
         ("com.cisco.endpoint", "Cisco Secure Endpoint"), ("com.ws1.hub.endpointsecurity", "Workspace ONE endpoint security"),
     ]
 
-    public static func inspect() -> PolicyEvidence {
+    public static func inspect(checkLog: Bool = true, logMinutes: Int = 30) -> PolicyEvidence {
         var items: [PolicyItem] = []
+        var blocked: [String] = [], events = 0
         let managed = mdmEnrolled()
         if managed { items.append(PolicyItem(source: "profiles status -type enrollment", finding: "This Mac is enrolled in MDM (device management).", effect: .informational, verified: true)) }
         items += mountControls()
         items += restrictions()
         items += endpointSecurity()
         items += declarativeDiskManagement(managed)
-        return PolicyEvidence(managedByMDM: managed, items: items)
+        if checkLog {
+            let r = blockEvents(minutes: logMinutes)
+            blocked = r.bsd; events = r.count
+            if r.count > 0 {
+                items.append(PolicyItem(source: "system log (last \(logMinutes) min)", finding: "Security software logged \(r.count) \"device blocked\" events\(r.names.isEmpty ? "" : " (devices: \(r.names.joined(separator: ", ")))"). A policy on this Mac is actively blocking external devices.", effect: .blocksStorage, verified: true))
+            }
+        }
+        return PolicyEvidence(managedByMDM: managed, items: items, blockedBSDNames: blocked, recentBlockEvents: events)
     }
 
     private static func run(_ path: String, _ args: [String]) -> String {
@@ -104,5 +112,29 @@ extension PolicyInspector {
         let out = run("/bin/ps", ["-axo", "command"])
         guard out.contains("DiskManagementSubscriber") else { return [] }
         return [PolicyItem(source: "process list", finding: "The macOS disk-management policy service (declarative device management) is active. It may carry an external-storage setting, but its value is protected and cannot be read here.", effect: .informational, verified: false)]
+    }
+}
+
+extension PolicyInspector {
+    /// Reads the unified log for "device blocked" messages written by device-control software (category contains "device_control").
+    /// Generic on purpose: it matches the wording, not one product. Needs no special rights for the log lines of system processes.
+    static func blockEvents(minutes: Int) -> (count: Int, names: [String], bsd: [String]) {
+        let pred = "category CONTAINS \"device_control\" AND (eventMessage CONTAINS \"Blocked the device\" OR eventMessage CONTAINS \"device was blocked\")"
+        let text = run("/usr/bin/log", ["show", "--last", "\(minutes)m", "--style", "compact", "--info", "--debug", "--predicate", pred])
+        var names = Set<String>(), bsd = Set<String>(), seen = Set<String>(), count = 0
+        for line in text.split(separator: "\n") {
+            let l = String(line)
+            guard l.contains("Blocked the device") || l.contains("device was blocked") else { continue }
+            let key = String(l.prefix(23)); if seen.insert(key).inserted { count += 1 }
+            if let r = l.range(of: "Blocked the device: ") {
+                let rest = String(l[r.upperBound...])
+                if let paren = rest.range(of: " (Instance: ") {
+                    names.insert(String(rest[..<paren.lowerBound]))
+                    let inst = rest[paren.upperBound...]
+                    if let dash = inst.firstIndex(of: "-") { bsd.insert(String(inst[..<dash])) }
+                }
+            }
+        }
+        return (count, names.sorted(), bsd.sorted())
     }
 }

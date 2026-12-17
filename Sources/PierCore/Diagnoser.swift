@@ -31,6 +31,8 @@ public enum Diagnoser {
             Verdict(code: c, confidence: conf, headline: L10n.t("verdict.\(key).headline"), explanation: L10n.t("verdict.\(key).text"), actions: actions.map { L10n.t("action.\($0)") })
         }
         if d.isMounted { return v(.mountedOK, .high, "mountedOK", []) }
+        // Security software logged this very disk as blocked: the strongest evidence there is.
+        if p.blocks(d) { return v(.blockedByPolicy, .high, "blockedByPolicy", ["askIT", "otherMac"]) }
         if !d.isMassStorageClass { return v(.notStorageClass, .high, "notStorageClass", ["fileTransferMode", "otherCable"]) }
         if !d.hasTransportDriver {
             if p.definitelyBlocks { return v(.blockedByPolicy, .high, "blockedByPolicy", ["askIT", "otherMac"]) }
@@ -42,6 +44,8 @@ public enum Diagnoser {
         }
         // Storage stack exists but macOS never created a disk.
         if p.definitelyBlocks { return v(.blockedByPolicy, .high, "blockedByPolicy", ["askIT", "otherMac"]) }
+        // Block events were logged recently for other devices: the disk may have been created and removed again before we looked.
+        if p.recentBlockEvents > 0 { return v(.likelyBlockedByPolicy, .medium, "likelyBlockedByPolicy", ["otherMac", "askIT"]) }
         guard let deep, deep.worked else { return v(.noDiskCreated, .low, "noDiskCreated", ["deepCheck", "directPort", "otherMac"]) }
         if !deep.healthy { return v(.deviceFaulty, .medium, "deviceFaulty", ["otherPort", "otherDevice", "backup"]) }
         if p.maybeBlocks { return v(.likelyBlockedByPolicy, .medium, "likelyBlockedByPolicy", ["otherMac", "askIT"]) }

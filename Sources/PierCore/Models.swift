@@ -55,6 +55,14 @@ public struct PolicyItem: Codable, Sendable {
 public struct PolicyEvidence: Codable, Sendable {
     public var managedByMDM: Bool
     public var items: [PolicyItem]
+    /// BSD names (e.g. "disk4s1") that security software logged as "blocked", read from the system log.
+    public var blockedBSDNames: [String] = []
+    /// Number of "device blocked" events found in the recent system log (any device).
+    public var recentBlockEvents: Int = 0
+    public init(managedByMDM: Bool, items: [PolicyItem], blockedBSDNames: [String] = [], recentBlockEvents: Int = 0) {
+        self.managedByMDM = managedByMDM; self.items = items; self.blockedBSDNames = blockedBSDNames; self.recentBlockEvents = recentBlockEvents
+    }
+    public func blocks(_ d: USBStorageDevice) -> Bool { !Set(blockedBSDNames).isDisjoint(with: d.bsdNames) }
     public var definitelyBlocks: Bool { items.contains { $0.effect == .blocksStorage && $0.verified } }
     public var maybeBlocks: Bool { items.contains { $0.effect == .mayBlockStorage } }
 }
