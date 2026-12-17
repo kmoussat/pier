@@ -14,3 +14,4 @@ Record every step: what, command, result, how to undo. No secrets.
 - Diagnostics spike: pier-usb-diag (libusb, descriptors ok, claim needs root), pier-scsi-diag (IOKit SCSITask unsupported without root). See docs/DIAGNOSTICS.md.
 - 2026-12-17: registered platform mac-login + bin/sudo-run (see CREDENTIALS_INDEX.md and CLAUDE.md).
 - Deep SCSI check via sudo-run (root): stick healthy (16 GB, MBR, FAT32 partition); macOS creates no IOMedia. Suspect: Google Android File Transfer Agent holding the device. Details docs/DIAGNOSTICS.md.
+- Quit background USB agent and reset stick as root: no change. Web research done. Managed-Mac policy suspected (not verified). Added a local, private storage knowledge file outside this repo.
