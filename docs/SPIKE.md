@@ -56,3 +56,16 @@ Spike code: `spike/fskit-hello/` (hand-assembled host app + FSKit appex, built w
 - Made a 64 MB NTFS test image (`mkntfs -F -Q -L PIERTEST`), wrote a file with `ntfscp`, read it back with `ntfscat`, `ntfsfix -n` reports a clean volume (volume version 3.1).
 - **Baseline: macOS 26 native NTFS** (attached the image with `hdiutil attach -nomount`, `diskutil mount`): mounts as `ntfs ... read-only ... fskit`, file readable, `touch` fails with "Read-only file system". So Apple's built-in NTFS is itself an FSKit module, read-only. Image detached afterwards.
 - Pending: FUSE-T install (needs Ken's admin password in his own terminal: `brew install --cask fuse-t`), then build `ntfs-3g` with FUSE-T, mount the image read/write, copy files both ways, check checksums and speed.
+
+## Result: ntfs-3g + FUSE-T read/write test (2026-12-17) - PASSED
+Setup: FUSE-T 1.2.9 installed by Ken (`brew install --cask fuse-t`; packages `org.fuse-t.core` and `org.fuse-t.fskit`; libs in /usr/local/lib, headers /usr/local/include/fuse, app /Applications/fuse-t.app). ntfs-3g 2026.11.30 built from source against `libfuse-t` (configure with `--with-fuse=external --disable-mount-helper --disable-mtab`, `FUSE_MODULE_CFLAGS/LIBS` pointing to FUSE-T). Binary: `src2/src/.libs/ntfs-3g` (arm64, links @rpath/libfuse-t.dylib).
+- Mounted the 64 MB NTFS image as a **normal user, no sudo, no kernel extension**: `ntfs-3g IMAGE MOUNTPOINT -o rw,volname=PIERTEST,no_detach`. Shows as `fuse-t:/PIERTEST ... (nfs ...)`, "Read-Write, NTFS 3.1".
+- Tests, all OK: copy 30 MB random file in and out (SHA-256 identical), mkdir, create, rename, delete, rmdir, Unicode/Arabic/Chinese filename, 200-character filename, symlink; `umount` clean; afterwards `ntfsfix -n` reports a healthy volume and `ntfscat` of the file matches the original checksum.
+- Speed (20 MB, local image, heavily cached, NOT a real-drive benchmark): write 0.08 s, read 0.04 s. Need a real USB disk to measure properly.
+- Finding: macOS-side copies created AppleDouble `._*` files on the NTFS volume (`._link`, `._rand.bin`, ...). Pier must offer a setting to suppress/clean them (planned) and avoid creating them.
+- Finding: `-f` is not an ntfs-3g option; foreground is `-o no_detach`.
+- Not yet tested: a real block device (`/dev/diskN` needs root or the privileged helper), dirty/hibernated volume handling, sleep/wake and unplug during copy, Intel build, large (>2 TB) volumes, FUSE-T approval prompts on a fresh Mac, Finder sidebar appearance, Spotlight.
+- Licensing note: ntfs-3g is GPL-2.0-or-later; FUSE-T is its own licence (check redistribution terms before bundling; for now Pier would depend on a user-installed FUSE-T). Pier is GPL-3.0-or-later (compatible with GPL-2.0-or-later).
+
+## Updated verdict
+Free route is viable: ad-hoc signed Pier + FUSE-T + ntfs-3g gives real NTFS read/write today on macOS 26 Apple Silicon with no restricted entitlements. Next: real USB NTFS disk test, ext4 (fuse2fs/lwext4) test, MTP (libmtp) test with a phone.
