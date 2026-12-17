@@ -19,3 +19,10 @@ BadUSB / rubber-ducky devices (a "storage" stick that also presents a keyboard),
 
 ## Why it matters
 It turns Pier from "make it mount" into "mount it safely", and the same engine can serve organisations: an approved, auditable way to open external media.
+
+## Can the VM bridge also write to the drive? (question from Ken, 2026-12-18)
+Yes, in three ways with different risk. Design choice: default read-only, write-back only on request.
+1. **Read-only image route (default):** the guest never touches the device, so nothing can be written back. Safest; right for inspection.
+2. **Staged write-back:** the guest sees the image plus a copy-on-write overlay. The user adds or edits files in the guest, reviews the change list, and only then the privileged helper replays those file-level changes onto the real device through a normal, policy-checked mount (never by flashing a modified image over the device, which risks corruption). Good for "put these files on that untrusted drive".
+3. **Live read/write through the guest ("Linux as the filesystem driver"):** the guest mounts the real partition read/write and exports it to the host (virtio-fs or NFS over a private link). This would give Pier read/write for filesystems with no macOS driver (XFS, Btrfs, F2FS, ZFS) using the Linux kernel drivers. Costs: it needs the block device handed to the guest (a raw disk node opened by the helper as root, or USB pass-through through QEMU; Apple's Virtualization.framework cannot pass raw USB), slower I/O, the guest must be shut down cleanly before unplugging, and the guest becomes part of the trusted write path (mount it read-only unless the user asks).
+Safety rules for any write path: policy-blocked devices are never attached; dirty/hibernated volumes stay read-only; unplug protection (sync and unmount before eject); a journal of what was written.
