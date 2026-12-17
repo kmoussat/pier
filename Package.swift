@@ -1,5 +1,10 @@
 // swift-tools-version:6.0
 import PackageDescription
+import Foundation
+
+// Universal libusb built by Scripts/build-deps.sh (ThirdParty/out), else Homebrew's.
+let tp = Context.packageDirectory + "/ThirdParty/out"
+let useBundledUSB = FileManager.default.fileExists(atPath: tp + "/lib/libusb-1.0.a")
 
 let package = Package(
     name: "Pier",
@@ -15,8 +20,10 @@ let package = Package(
         // Optional low-level SCSI probe over libusb (Bulk-Only Transport). Needs `brew install libusb`.
         .target(
             name: "CDeepProbe",
-            cSettings: [.unsafeFlags(["-I/opt/homebrew/include", "-I/usr/local/include"])],
-            linkerSettings: [.unsafeFlags(["-L/opt/homebrew/lib", "-L/usr/local/lib"]), .linkedLibrary("usb-1.0")]
+            cSettings: [.unsafeFlags(useBundledUSB ? ["-I" + tp + "/include"] : ["-I/opt/homebrew/include", "-I/usr/local/include"])],
+            linkerSettings: useBundledUSB
+                ? [.unsafeFlags([tp + "/lib/libusb-1.0.a"]), .linkedFramework("IOKit"), .linkedFramework("CoreFoundation"), .linkedFramework("Security")]
+                : [.unsafeFlags(["-L/opt/homebrew/lib", "-L/usr/local/lib"]), .linkedLibrary("usb-1.0")]
         ),
         .target(
             name: "PierCore",

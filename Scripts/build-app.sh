@@ -4,8 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=${VERSION:-0.1.0}
-swift build -c release
-BIN=$(swift build -c release --show-bin-path)
+ARCHS="--arch arm64 --arch x86_64"; [ "${ARM_ONLY:-0}" = 1 ] && ARCHS=""
+swift build -c release $ARCHS
+BIN=$(swift build -c release $ARCHS --show-bin-path)
 APP=dist/Pier.app; rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 cp "$BIN/PierApp" "$APP/Contents/MacOS/Pier"; cp "$BIN/pier" "$APP/Contents/Helpers/pier"; cp "$BIN/pier-helper" "$APP/Contents/Helpers/pier-helper"
 mkdir -p "$APP/Contents/Library/LaunchDaemons"
@@ -28,18 +29,13 @@ if [ -n "$LIB" ] && [ -f "$LIB" ]; then
   install_name_tool -id "@rpath/libusb-1.0.0.dylib" "$APP/Contents/Frameworks/libusb-1.0.0.dylib"
 fi
 # Filesystem tools (GPL, built from source: see docs/THIRD_PARTY.md). Staged from $PIER_TOOLS_SRC if present.
-SRC=${PIER_TOOLS_SRC:-spike}
-stage() { [ -f "$1" ] && cp "$1" "$APP/Contents/Helpers/$2" && echo "staged $2"; return 0; }
-stage "$SRC/ntfs3g-src/src2/src/.libs/ntfs-3g" ntfs-3g
-stage "$SRC/ntfs3g-src/src/ntfsprogs/.libs/ntfsfix" ntfsfix
-stage "$SRC/e2fs-src/src/misc/fuse2fs" fuse2fs
-stage "$SRC/e2fs-src/src/e2fsck/e2fsck" e2fsck
-NTFSLIB="$SRC/ntfs3g-src/prefix2/lib/libntfs-3g.92.dylib"
-if [ -f "$NTFSLIB" ]; then
-  mkdir -p "$APP/Contents/Frameworks"; cp "$NTFSLIB" "$APP/Contents/Frameworks/"
+TP=ThirdParty/out
+if [ -d "$TP/bin" ]; then
+  for t in ntfs-3g ntfsfix fuse2fs e2fsck; do cp "$TP/bin/$t" "$APP/Contents/Helpers/$t" && echo "staged $t (universal)"; done
+  mkdir -p "$APP/Contents/Frameworks"; cp "$TP/lib/libntfs-3g.92.dylib" "$APP/Contents/Frameworks/"
   install_name_tool -id "@rpath/libntfs-3g.92.dylib" "$APP/Contents/Frameworks/libntfs-3g.92.dylib"
-  for t in ntfs-3g ntfsfix; do [ -f "$APP/Contents/Helpers/$t" ] && for old in $(otool -L "$APP/Contents/Helpers/$t" | awk '/libntfs-3g/{print $1}'); do install_name_tool -change "$old" "@executable_path/../Frameworks/libntfs-3g.92.dylib" "$APP/Contents/Helpers/$t"; done; done
-fi
+  for t in ntfs-3g ntfsfix; do for old in $(otool -L "$APP/Contents/Helpers/$t" | awk '/libntfs-3g/{print $1}' | sort -u); do install_name_tool -change "$old" "@executable_path/../Frameworks/libntfs-3g.92.dylib" "$APP/Contents/Helpers/$t" || true; done; done
+else echo "note: ThirdParty/out missing (run Scripts/build-deps.sh); filesystem tools not bundled"; fi
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
