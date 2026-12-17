@@ -24,6 +24,18 @@ if args.first == "deep", args.count >= 3, let vid = Int(args[1]), let pid = Int(
     exit(0)
 }
 
+if args.first == "mount" || args.first == "unmount" {
+    // pier mount IMAGE_OR_BSDNAME --fs ntfs|ext --at DIR [--ro] [--name NAME]    pier unmount DIR
+    func opt(_ n: String) -> String? { args.firstIndex(of: n).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+    do {
+        if args.first == "unmount" { try MountEngine.unmount(args.count > 1 ? args[1] : ""); print("unmounted"); exit(0) }
+        guard args.count > 1, let fsName = opt("--fs"), let fs = FSKind(rawValue: fsName), let at = opt("--at") else { print("usage: pier mount SOURCE --fs ntfs|ext --at DIR [--ro] [--name NAME]"); exit(2) }
+        let r = try MountEngine.mount(MountRequest(source: args[1], fs: fs, mountPoint: at, readOnly: flag("--ro"), volumeName: opt("--name") ?? "Pier"), policy: PolicyInspector.inspect())
+        print("mounted at \(r.mountPoint) (\(r.readOnly ? "read-only" : "read-write"))"); r.notes.forEach { print("note: \($0)") }
+    } catch { print("error: \(error.localizedDescription)"); exit(1) }
+    exit(0)
+}
+
 let policy = PolicyInspector.inspect()
 switch args.first ?? "diag" {
 case "list":

@@ -7,7 +7,26 @@ import PierCore
     @Published var selection: String?
     @Published var busy = false
     @Published var note = ""
+    @Published var helperState: HelperState = HelperClient.shared.state
     private var timer: Timer?
+
+    func enableHelper() {
+        do { try HelperClient.shared.register() } catch { note = "Could not register the helper: \(error.localizedDescription)" }
+        helperState = HelperClient.shared.state
+    }
+
+    func mount(_ dx: Diagnosis, partition: String, kind: FSKind) {
+        busy = true; note = "Mounting \(partition)..."
+        Task {
+            let r = await HelperClient.shared.mount(source: partition, fs: kind, volumeName: dx.device.name, readOnly: false)
+            busy = false
+            switch r {
+            case .success(let m): note = "Mounted at \(m.mountPoint) (\(m.readOnly ? "read-only" : "read-write")). " + m.notes.joined(separator: " ")
+            case .failure(let e): note = e.localizedDescription
+            }
+            refresh()
+        }
+    }
 
     func start() { refresh(); timer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } } }
 
@@ -23,6 +42,21 @@ import PierCore
 
     /// Deep check through the macOS administrator password dialog (osascript). Read-only SCSI queries only.
     func deepCheck(_ dx: Diagnosis) {
+        if HelperClient.shared.state == .enabled {
+            busy = true; note = ""
+            let id = dx.id, vid = dx.device.vendorID, pid = dx.device.productID
+            Task {
+                let r = await HelperClient.shared.deepProbe(vid: vid, pid: pid)
+                busy = false
+                if let r, let i = diagnoses.firstIndex(where: { $0.id == id }) { diagnoses[i] = Diagnoser.diagnose(diagnoses[i].device, policy: diagnoses[i].policy, deep: r) }
+                else { note = "The helper did not answer; falling back to the password dialog."; legacyDeepCheck(dx) }
+            }
+            return
+        }
+        legacyDeepCheck(dx)
+    }
+
+    func legacyDeepCheck(_ dx: Diagnosis) {
         guard let helper = Bundle.main.url(forResource: "pier", withExtension: nil, subdirectory: "Helpers")?.path ?? Optional(Bundle.main.bundlePath + "/Contents/Helpers/pier"),
               FileManager.default.isExecutableFile(atPath: helper) else { note = "Helper not found in the app bundle."; return }
         busy = true; note = "Waiting for administrator approval..."
@@ -70,6 +104,15 @@ struct DetailView: View {
                     Button("Copy diagnostics") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(Report.text(dx), forType: .string) }
                     if model.busy { ProgressView().controlSize(.small) }
                 }
+                if let part = dx.device.bsdNames.first(where: { $0.contains("s") && $0.hasPrefix("disk") && $0.filter({ $0 == "s" }).count >= 2 }), !dx.device.isMounted,
+                   let kind = FSDetect.kind(of: part), dx.verdict.code != .blockedByPolicy, dx.verdict.code != .likelyBlockedByPolicy {
+                    Button("Mount \(kind == .ntfs ? "NTFS" : "ext") read/write with Pier") { model.mount(dx, partition: part, kind: kind) }.disabled(model.busy || model.helperState != .enabled || !MountEngine.fuseInstalled())
+                    if !MountEngine.fuseInstalled() { Text("Install FUSE-T first: brew install --cask fuse-t").font(.callout).foregroundStyle(.secondary) }
+                }
+                HStack {
+                    Text("Helper: \(model.helperState.rawValue)").font(.callout).foregroundStyle(.secondary)
+                    if model.helperState != .enabled { Button("Enable helper") { model.enableHelper() } }
+                }
                 if !model.note.isEmpty { Text(model.note).foregroundStyle(.secondary) }
                 Divider()
                 Text("Checks").font(.headline)
@@ -98,5 +141,15 @@ struct ContentView: View {
 }
 
 @main struct PierApp: App {
+    init() {
+        // Headless helpers for testing: Pier --helper-status | --register-helper | --unregister-helper
+        let a = CommandLine.arguments
+        if a.contains("--helper-status") { print("helper: \(HelperClient.shared.state.rawValue)"); exit(0) }
+        if a.contains("--register-helper") {
+            do { try HelperClient.shared.register(); print("register ok, state: \(HelperClient.shared.state.rawValue)") } catch { print("register failed: \(error)") }
+            exit(0)
+        }
+        if a.contains("--unregister-helper") { do { try HelperClient.shared.unregister(); print("unregistered") } catch { print("unregister failed: \(error)") }; exit(0) }
+    }
     var body: some Scene { WindowGroup("Pier") { ContentView() } }
 }

@@ -9,6 +9,7 @@ let package = Package(
         .library(name: "PierCore", targets: ["PierCore"]),
         .executable(name: "pier", targets: ["pier"]),
         .executable(name: "PierApp", targets: ["PierApp"]),
+        .executable(name: "pier-helper", targets: ["PierHelper"]),
     ],
     targets: [
         // Optional low-level SCSI probe over libusb (Bulk-Only Transport). Needs `brew install libusb`.
@@ -24,6 +25,7 @@ let package = Package(
         ),
         .executableTarget(name: "pier", dependencies: ["PierCore"]),
         .executableTarget(name: "PierApp", dependencies: ["PierCore"]),
+        .executableTarget(name: "PierHelper", dependencies: ["PierCore"]),
         .testTarget(name: "PierCoreTests", dependencies: ["PierCore"]),
     ]
 )
