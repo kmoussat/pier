@@ -149,6 +149,24 @@ struct ContentView: View {
             do { try HelperClient.shared.register(); print("register ok, state: \(HelperClient.shared.state.rawValue)") } catch { print("register failed: \(error)") }
             exit(0)
         }
+        if a.contains("--helper-ping") || a.contains("--helper-deep") || a.contains("--helper-mount") {
+            let done = DispatchSemaphore(value: 0)
+            Task.detached {
+                let h = HelperClient.shared
+                print("ping:", await h.ping() ?? "no answer")
+                if let i = a.firstIndex(of: "--helper-deep"), i + 2 < a.count, let v = Int(a[i + 1]), let p = Int(a[i + 2]) {
+                    if let r = await h.deepProbe(vid: v, pid: p) { print("deep: worked=\(r.worked) healthy=\(r.healthy) \(r.inquiry) \(r.capacityBytes) bytes err=\(r.errorText)") } else { print("deep: refused or no answer") }
+                }
+                if let i = a.firstIndex(of: "--helper-mount"), i + 2 < a.count, let k = FSKind(rawValue: a[i + 2]) {
+                    switch await h.mount(source: a[i + 1], fs: k, volumeName: "PierTest", readOnly: true) {
+                    case .success(let m): print("mount ok:", m.mountPoint, m.readOnly, m.notes)
+                    case .failure(let e): print("mount refused/failed:", e.localizedDescription)
+                    }
+                }
+                done.signal()
+            }
+            done.wait(); exit(0)
+        }
         if a.contains("--unregister-helper") { do { try HelperClient.shared.unregister(); print("unregistered") } catch { print("unregister failed: \(error)") }; exit(0) }
     }
     var body: some Scene { WindowGroup("Pier") { ContentView() } }
