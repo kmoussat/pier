@@ -69,3 +69,22 @@ Setup: FUSE-T 1.2.9 installed by Ken (`brew install --cask fuse-t`; packages `or
 
 ## Updated verdict
 Free route is viable: ad-hoc signed Pier + FUSE-T + ntfs-3g gives real NTFS read/write today on macOS 26 Apple Silicon with no restricted entitlements. Next: real USB NTFS disk test, ext4 (fuse2fs/lwext4) test, MTP (libmtp) test with a phone.
+
+## Result: other filesystems and the USB key (2026-12-17)
+### Real USB key: BLOCKED (hardware)
+SanDisk "Cruzer Switch" (USB 2.0, behind a hub) is visible on the USB bus (mass-storage interface and SCSI logical unit enumerated) but macOS never created a disk node: no IOMedia, nothing in `diskutil list`, no mount. Likely a dead/unreadable stick, no medium, or a port/hub problem. Needs: replug on a direct port, try another stick. The real-device test (NTFS on real hardware, root access, speed, unplug) is still TODO.
+
+### Native macOS filesystems (disk images via hdiutil, 48 MB each): all mount and accept writes
+exFAT (fskit), FAT32/msdos (fskit), HFS+ (hfs), APFS, UDF (udf). NTFS is read-only (fskit). So Pier does not need drivers for these, only UX, repair and format tooling.
+
+### ext2/3/4 read/write via fuse2fs on FUSE-T: PASSED (needs a small patch)
+- e2fsprogs 1.47.4 (sha256 verified) `fuse2fs` builds against FUSE-T's libfuse3 after one patch: `EUCLEAN` is defined as `EIO` on macOS, causing a duplicate `case` in `fuse2fs.c`. Patch: `spike/patches/e2fsprogs-1.47.4-fuse2fs-macos.patch` (GPL-2, upstream candidate).
+- `mke2fs -t ext4` image, mounted rw as normal user: `fuse2fs IMAGE MOUNTPOINT -f -o rw,fakeroot`. 20 MB file in/out with identical checksum, mkdir, rename, Unicode name, symlink, chmod all OK; after unmount `e2fsck -fn` clean (22 files, 28765/49152 blocks).
+- Caveats: fuse2fs does not use the journal (warns about corruption on unclean unmount: Pier must unmount gracefully and warn on unplug), `df` shows 0 free space under FUSE-T (statfs not reported), AppleDouble `._*` files again.
+### Linux filesystems with no macOS driver found (Homebrew has none, or Linux-only)
+XFS, Btrfs, F2FS, ZFS (kext-based OpenZFS on OS X only), LUKS (cryptsetup), BitLocker (dislocker Linux-only), SquashFS mount (squashfuse Linux-only), ifuse (Linux-only formula).
+- Read-only fallback that works today: **7-Zip 26 (`7zz`)** lists/extracts ext, NTFS, FAT, HFS, APFS, UDF, ISO, SquashFS, CramFS, QCOW/VMDK/VHD(X), WIM, GPT/MBR images (checked on the ext4 image). Not XFS, Btrfs or F2FS.
+- Candidate ways to add the rest later: libfuse ports of read-only drivers built against FUSE-T (e.g. from Linux kernel code is not possible; use userspace libs: btrfs-progs `btrfs restore`, xfs via libxfs-based tools, f2fs-tools `fsck.f2fs`/extract), or Linux VM/Docker (container with kernel) as a heavyweight bridge. Each needs its own spike.
+
+### Android MTP: libmtp installed, NO PHONE ATTACHED
+`brew install libmtp libusb`: `mtp-detect` runs and reports "No raw devices found" (libmtp 1.1.23). No Android or MTP device on the USB bus (only hubs, the Cruzer stick and a USB-C AV adapter). Android Studio's `adb` is not present at the default SDK path. Next: when a phone is attached in File Transfer mode, run `mtp-detect`, `mtp-files`, `mtp-getfile`, `mtp-sendfile`, then try a libmtp-based FUSE driver (simple-mtpfs-style) on FUSE-T, and compare with an FSKit `mtp://` module (needs paid account).
