@@ -36,3 +36,16 @@ Restricted FSKit entitlements are not available to ad-hoc or free-team signing (
 3. Install FUSE-T + ntfs-3g (needs sudo for the pkg) and mount a test NTFS disk image read/write; time a copy.
 4. Try building a minimal hand-assembled FSKit appex (hello-world volume on an `FSPathURLResource`) with the Apple Development identity and record exactly which entitlement/profile errors appear.
 5. Record results here; update the plan.
+
+## Result: FSKit extension build test (2026-12-17, Apple account confirmed FREE)
+Spike code: `spike/fskit-hello/` (hand-assembled host app + FSKit appex, built with `swiftc` and Command Line Tools only, universal arm64+x86_64; `build.sh adhoc|dev`; `list.swift` lists installed FSKit modules).
+- Compiles and links fine against the CLT SDK (FSKit + ExtensionFoundation), no full Xcode needed. Entitlements copied from Apple's own exfat module: `com.apple.developer.fskit.fsmodule` + app sandbox.
+- **Ad-hoc signed** copy in ~/Applications: not discovered. `FSClient.fetchInstalledExtensions` still lists only Apple's exfat, msdos, ftp.
+- **Signed with the free Apple Development identity** (team LNV49K5X5F): signature is valid, but launching the extension is killed (exit 137). amfid log: `Restricted entitlements not validated, bailing out ... Code=-413 "No matching profile found"`. `spctl` also rejects the app. Still not discovered by FSKit.
+- Conclusion: `com.apple.developer.fskit.fsmodule` is a restricted entitlement and needs a provisioning profile that only a paid Developer Program team (and possibly Apple approval) can obtain. **A free account cannot ship or even load an FSKit module on a normal Mac.** (Only a Mac with SIP/AMFI relaxed would load it, for local debugging only; not a product route, not attempted.)
+- Test app removed from ~/Applications and unregistered from LaunchServices; no system state left behind.
+
+## Updated verdict
+- FSKit route: blocked until Ken joins the Apple Developer Program (about 99 USD per year, verify) and the entitlement is granted. Keep the `VolumeBackend` abstraction so it can be added later.
+- Free route for the product now: FUSE-T (kext-less) + ntfs-3g / libmtp, with an ad-hoc signed app and `.pkg`. Next spike steps: libmtp tool (needs a phone), FUSE-T + ntfs-3g on a test disk image (needs admin password for the FUSE-T pkg).
+- Open question to test: whether FUSE-T mounts work under macOS 26 for a non-root, ad-hoc signed app, and their performance.
