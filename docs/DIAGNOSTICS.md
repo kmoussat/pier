@@ -1,0 +1,27 @@
+# Pier: "Why is my drive not showing up?" diagnostic ladder
+
+Idea (Ken, 2026-12-17): macOS silently ignores some USB storage with no explanation, and this recurs. Pier should find the failing layer and say so in plain language. Prototype tools live in `spike/diag/` (read-only, no writes to any device).
+
+## Layers and how to inspect each (macOS)
+| Layer | Question | Tool / API | Needs root? |
+|---|---|---|---|
+| 1 Port and power | Does the Mac see the device on the bus? Speed? Power drawn vs allowed? | `ioreg -p IOUSB`, `system_profiler SPUSBHostDataType`, IOKit USB notifications | no |
+| 2 Hub / adapter path | Is it behind a dock or hub? Which port? | same (location ID tree) | no |
+| 3 USB descriptors | Correct class (8 = mass storage), protocol (0x50 Bulk-Only, 0x62 UASP), endpoints, bMaxPower | libusb `pier-usb-diag` (open + descriptors + GET_STATUS + GET MAX LUN) | no |
+| 4 Driver binding | Did Apple's mass-storage driver attach? (`IOUSBMassStorageDriver`, `IOSCSILogicalUnitNub`) | ioreg tree | no |
+| 5 SCSI | Does it answer INQUIRY / TEST UNIT READY / READ CAPACITY? Sense key/ASC/ASCQ tell why (e.g. 02/3A medium not present, 03 medium error, 04 hardware error) | claim the interface with libusb and send Bulk-Only SCSI (tool does this; macOS refuses without root: `LIBUSB_ERROR_ACCESS`) or IOKit SCSITaskUserClient (returned kIOReturnUnsupported without root) | yes (Pier's privileged helper) |
+| 6 Media / partition map | Is there a GPT/MBR, which filesystem? | `diskutil list`, read first sectors | yes for raw |
+| 7 Filesystem | Recognised? Dirty? Hibernated NTFS? | `fsck`-style read-only probes (ntfsfix -n, e2fsck -n) | yes for raw |
+| 8 Mount | Did DiskArbitration mount it, read-only? | `diskutil info`, `mount` | no |
+Also check the unified log around the plug-in time (`log show` for diskarbitrationd, IOUSBMassStorage, kernel) and the macOS "Allow accessories to connect" (Apple Silicon) setting.
+
+## First real case (SanDisk Cruzer Switch 0781:5572, 2026-12-17)
+- Layers 1-3 OK: enumerated at USB 2.0 high speed (480 Mb/s), behind the multiport AV adapter's hub, 200 mA requested (1 W allocated), config valid, interface 8/6/80 (Bulk-Only SCSI), device GET_STATUS ok, GET MAX LUN ok (1 LUN).
+- Layer 4: Apple mass-storage nubs attached, `IOSCSILogicalUnitNub` present and INQUIRY data readable by the OS ("SanDisk Cruzer Switch 1.26"), but `IOSCSIPeripheralDeviceType00` never started, so no `IOBlockStorageDevice`/`IOMedia` exists. macOS reports no error to the user.
+- Layer 5: not reachable without root (claim interface: `LIBUSB_ERROR_ACCESS`; SCSITaskUserClient: `0xe00002c7` unsupported). Decisive next step: run `sudo spike/diag/pier-usb-diag` (read-only SCSI) to get the sense data, or try another port/stick.
+- Hypothesis: media not ready or medium failure on the stick, rather than a USB-level problem.
+
+## Design notes for Pier
+- Unprivileged part runs in the app (layers 1-4, 8); privileged helper does layers 5-7 on demand, read-only, with an explicit "Run deep check" button and a clear explanation.
+- Output: one plain sentence ("The stick answers USB but reports no storage: it may be faulty. Try another port.") plus an expandable technical report and "Copy diagnostics" (no serial numbers by default).
+- Known cause table keyed on SCSI sense and USB facts: no medium, medium error, hub power starvation, UAS quirks, accessory-security block, locked BitLocker, unsupported filesystem.
