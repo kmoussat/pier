@@ -10,6 +10,7 @@ import PierCore
     @Published var busy = false
     @Published var note = ""
     @Published var selectedEntry: String?
+    @Published var showPair = false
     private var timer: Timer?
     private var currentID: String?
 
@@ -71,6 +72,17 @@ import PierCore
         }
     }
 
+    func importPhotos(_ d: AndroidDevice, remote: String, title: String) {
+        let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
+        panel.message = title; panel.prompt = "Import here"; panel.directoryURL = URL(fileURLWithPath: NSHomeDirectory() + "/Pictures")
+        guard panel.runModal() == .OK, let dir = panel.url else { return }
+        busy = true; note = "Importing from \(remote)..."
+        Task.detached {
+            let r = AndroidImport.run(d, remote: remote, local: dir.path + "/Pier-Import")
+            await MainActor.run { self.busy = false; self.note = "Imported \(r.imported), already had \(r.skipped), identical duplicates dropped \(r.duplicates)" + (r.failed.isEmpty ? "." : ", \(r.failed.count) failed.") }
+        }
+    }
+
     func delete(_ d: AndroidDevice, entry: AndroidEntry) {
         let alert = NSAlert(); alert.messageText = "Delete \(entry.name) from the phone?"; alert.informativeText = "This cannot be undone."
         alert.addButton(withTitle: "Delete"); alert.addButton(withTitle: "Cancel"); alert.alertStyle = .warning
@@ -106,6 +118,8 @@ struct AndroidDetailView: View {
                     Text(model.path).font(.system(.body, design: .monospaced)).lineLimit(1).truncationMode(.head)
                     Spacer()
                     if model.busy { ProgressView().controlSize(.small) }
+                    Button { model.importPhotos(device, remote: "/sdcard/DCIM/Camera", title: "Choose where to import camera photos (already imported ones are skipped, identical duplicates are dropped)") } label: { Label("Import photos...", systemImage: "photo.on.rectangle") }.disabled(model.busy)
+                    Button { model.importPhotos(device, remote: model.path, title: "Choose where to back up this folder") } label: { Label("Back up this folder...", systemImage: "externaldrive.badge.timemachine") }.disabled(model.busy)
                     Button { model.upload(device) } label: { Label("Send files...", systemImage: "square.and.arrow.up") }.disabled(model.busy)
                     Button { model.open(device) } label: { Image(systemName: "arrow.clockwise") }.disabled(model.busy)
                 }
@@ -143,5 +157,28 @@ struct StorageBar: View {
             ProgressView(value: Double(st.usedBytes), total: Double(max(st.totalBytes, 1))).tint(Theme.brand)
             Text("\(ByteCountFormatter.string(fromByteCount: st.usedBytes, countStyle: .file)) used of \(ByteCountFormatter.string(fromByteCount: st.totalBytes, countStyle: .file))").font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+final class PairModel: ObservableObject {
+    @Published var hostPort = ""; @Published var code = ""; @Published var result = ""; @Published var busy = false
+}
+struct PairSheet: View {
+    @ObservedObject var android: AndroidModel
+    @StateObject private var m = PairModel()
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Pair a phone over Wi-Fi").font(.title2.bold())
+            Text("On the phone: Settings, Developer options, Wireless debugging, Pair device with pairing code. Type the address and the six-digit code shown there. The code works once and expires in a few minutes.").font(.callout).foregroundStyle(.secondary)
+            TextField("Address and port (for example 192.168.1.20:37099)", text: $m.hostPort).textFieldStyle(.roundedBorder)
+            TextField("Pairing code", text: $m.code).textFieldStyle(.roundedBorder)
+            if !m.result.isEmpty { Text(m.result).font(.callout) }
+            HStack { Spacer(); Button("Close") { android.showPair = false }
+                Button("Pair") {
+                    m.busy = true
+                    let hp = m.hostPort, c = m.code
+                    Task.detached { let r = AndroidADB.pair(hostPort: hp, code: c); await MainActor.run { m.result = r; m.busy = false; android.refreshDevices() } }
+                }.disabled(m.hostPort.isEmpty || m.code.count < 6 || m.busy) }
+        }.padding(22).frame(width: 480)
     }
 }

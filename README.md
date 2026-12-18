@@ -11,6 +11,9 @@ Read and write external drives and Android phones on macOS: NTFS, exFAT, FAT32, 
 - `Pier.app` (SwiftUI): the same diagnosis in a window, with "Run deep check" (asks for the administrator password through the system dialog; read-only SCSI queries) and "Copy diagnostics".
 - Policy detection is read-only and never tries to bypass anything: it reads mount-control and restriction settings, notes active endpoint-security software that can enforce USB device control, and says so honestly when a policy cannot be read ("probably blocked", not "proven").
 
+## Tools (v0.2)
+Safe eject, verified file copy with resume, capacity and speed test, clean-for-Windows, space and duplicate finder, format wizard with a Mac-and-Windows advisor, repair, rescue imaging, encrypted vaults, IT report export, device history and USB behaviour screening. Android: browse and transfer over ADB, photo import with duplicate detection, wireless pairing. Safe mode: inspect an untrusted image in a Linux guest with no network. See `docs/FEATURES.md` for what is tested and what is not built.
+
 ## Mounting (early)
 `pier mount SOURCE --fs ntfs|ext --at DIR [--ro]` and `pier unmount DIR` mount NTFS (ntfs-3g) and ext2/3/4 (fuse2fs) through FUSE-T. Dirty, hibernated or unrecovered volumes are mounted read-only. Pier refuses to mount any device that a policy on the Mac blocks. The app shows a "Mount read/write" button once the privileged helper is enabled (System Settings > General > Login Items & Extensions).
 

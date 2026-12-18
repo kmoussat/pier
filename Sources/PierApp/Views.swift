@@ -15,7 +15,7 @@ struct DeviceRow: View {
     let dx: Diagnosis
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "externaldrive.fill").font(.title2).foregroundStyle(dx.verdict.code.severity.color).frame(width: 28)
+            Image(systemName: "externaldrive.fill").font(.title2).foregroundStyle(dx.verdict.code.severity.color).frame(width: 28).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(dx.device.name).font(.headline).lineLimit(1)
                 Text(dx.verdict.headline).font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -46,6 +46,7 @@ struct DetailView: View {
     let dx: Diagnosis
     @ObservedObject var model: DiagModel
     @StateObject private var checks = Flag()
+    @StateObject private var tools = ToolsModel()
 
     private var mountablePartition: (String, FSKind)? {
         guard !dx.device.isMounted, dx.verdict.code != .blockedByPolicy, dx.verdict.code != .likelyBlockedByPolicy else { return nil }
@@ -67,6 +68,7 @@ struct DetailView: View {
                     }
                 }
                 actions
+                ToolsCard(dx: dx, tools: tools)
                 if !model.note.isEmpty { Text(model.note).font(.callout).foregroundStyle(.secondary) }
                 DisclosureGroup(isExpanded: $checks.on) {
                     VStack(alignment: .leading, spacing: 10) {
@@ -80,6 +82,14 @@ struct DetailView: View {
                 } label: { Text("Technical checks").font(.headline) }
             }.padding(24)
         }
+        .sheet(isPresented: $tools.showOutput) { OutputSheet(tools: tools) }
+        .sheet(isPresented: $tools.showFormat) { FormatSheet(dx: dx, tools: tools) }
+        .sheet(isPresented: $tools.showVault) { VaultSheet(dx: dx, tools: tools) }
+        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            guard let mp = dx.device.mountPoints.first else { return false }
+            for p in providers { _ = p.loadObject(ofClass: URL.self) { url, _ in if let url { Task { @MainActor in tools.copyFiles([url], to: mp) } } } }
+            return true
+        }
     }
 
     var header: some View {
@@ -88,6 +98,13 @@ struct DetailView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(dx.device.name).font(.largeTitle.bold())
                 Text("\(dx.device.vendorName.isEmpty ? "USB" : dx.device.vendorName) - \(dx.device.speed) - \(dx.device.transportName)").foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    let fam = model.familiarity[dx.id] ?? .seen
+                    Text(fam == .new ? "New device" : (fam == .trusted ? "Trusted" : "Seen before")).font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 2)
+                        .background(Capsule().fill((fam == .new ? Color.orange : (fam == .trusted ? Color.green : Color.gray)).opacity(0.2)))
+                    Button(fam == .trusted ? "Stop trusting" : "Trust this device") { model.setTrusted(dx, fam != .trusted) }.buttonStyle(.link).font(.caption)
+                    if let allowed = OrganisationPolicy.isAllowed(dx.device, list: OrganisationPolicy.allowList()) { Text(allowed ? "Allowed by your organisation" : "Not on your organisation's allow list").font(.caption).foregroundStyle(allowed ? .green : .orange) }
+                }
             }
         }
     }
@@ -121,10 +138,11 @@ struct HelperFooter: View {
     @ObservedObject var model: DiagModel
     var body: some View {
         HStack(spacing: 8) {
-            Circle().fill(model.helperState == .enabled ? Color.green : Color.orange).frame(width: 8, height: 8)
-            Text(model.helperState == .enabled ? "Helper active" : "Helper off").font(.caption).foregroundStyle(.secondary)
+            Circle().fill(model.helperState == .enabled && model.helperReachable ? Color.green : Color.orange).frame(width: 8, height: 8)
+            Text(model.helperState != .enabled ? "Helper off" : (model.helperReachable ? "Helper active" : "Helper not responding")).font(.caption).foregroundStyle(.secondary)
             Spacer()
             if model.helperState != .enabled { Button("Enable") { model.enableHelper() }.controlSize(.small) }
+            else if !model.helperReachable { Button("Repair") { model.repairHelper() }.controlSize(.small) }
         }.padding(10)
     }
 }
@@ -148,6 +166,7 @@ struct ContentView: View {
                                 VStack(alignment: .leading, spacing: 2) { Text(d.model).font(.headline).lineLimit(1); Text(d.state == .device ? (d.transport == "wifi" ? "Ready (Wi-Fi)" : "Ready (USB)") : "Needs your approval").font(.caption).foregroundStyle(.secondary) }
                             }.padding(.vertical, 4).tag("android:" + d.id)
                         }
+                        Button("Pair over Wi-Fi...") { android.showPair = true }.buttonStyle(.link).font(.caption)
                         if android.devices.isEmpty { Text(android.adbAvailable ? "Turn on USB debugging to connect a phone." : "Install Android platform-tools to connect a phone.").font(.caption).foregroundStyle(.secondary) }
                     }
                 }
@@ -158,6 +177,7 @@ struct ContentView: View {
             if let sel = model.selection, sel.hasPrefix("android:"), let d = android.devices.first(where: { "android:" + $0.id == sel }) { AndroidDetailView(device: d, model: android).id(d.id) }
             else if let dx = model.diagnoses.first(where: { $0.id == model.selection }) { DetailView(dx: dx, model: model) } else { EmptyState() }
         }
+        .sheet(isPresented: $android.showPair) { PairSheet(android: android) }
         .frame(minWidth: 820, minHeight: 520)
         .onAppear { model.start(); android.start(); if CommandLine.arguments.contains("--open-about") { openWindow(id: "about") }; if CommandLine.arguments.contains("--open-settings") { openSettings() }
             if CommandLine.arguments.contains("--select-android") { Task { try? await Task.sleep(nanoseconds: 3_500_000_000); if let d = android.devices.first { model.selection = "android:" + d.id } } } }

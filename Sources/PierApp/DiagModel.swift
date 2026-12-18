@@ -8,6 +8,24 @@ import PierCore
     @Published var busy = false
     @Published var note = ""
     @Published var helperState: HelperState = HelperClient.shared.state
+    @Published var helperReachable = true
+    @Published var familiarity: [String: DeviceHistory.Familiarity] = [:]
+    private var sightedKeys = Set<String>()
+    private var loggedVerdicts: [String: VerdictCode] = [:]
+
+    func setTrusted(_ dx: Diagnosis, _ on: Bool) { DeviceHistory.shared.setTrusted(dx.device, on); familiarity[dx.id] = on ? .trusted : .seen }
+    private func record(_ list: [Diagnosis]) {
+        for dx in list {
+            let k = DeviceHistory.key(dx.device)
+            if !sightedKeys.contains(k) { sightedKeys.insert(k); familiarity[dx.id] = DeviceHistory.shared.recordSighting(dx.device) }
+            if loggedVerdicts[dx.id] != dx.verdict.code {
+                loggedVerdicts[dx.id] = dx.verdict.code
+                if dx.verdict.code == .blockedByPolicy || dx.verdict.code == .likelyBlockedByPolicy || dx.verdict.code == .deviceFaulty || !dx.device.behaviourWarnings.isEmpty {
+                    DeviceHistory.shared.log(.init(time: Date(), kind: dx.verdict.code.rawValue, device: dx.device.name, detail: String(format: "%04x:%04x", dx.device.vendorID, dx.device.productID)))
+                }
+            }
+        }
+    }
     private var timer: Timer?
 
     func enableHelper() {
@@ -45,10 +63,22 @@ import PierCore
             Diagnoser.diagnose(dev("Backup Disk", "Western Digital", vid: 0x1058, pid: 0x10b8, hubs: ["USB3.1 Hub"], media: ["disk6", "disk6s1"], mounts: []), policy: blocked),
             Diagnoser.diagnose(dev("Old Stick", "Generic", vid: 0x090c, pid: 0x1000, hubs: [], media: [], mounts: []), policy: none, deep: faultyProbe),
         ]
-        selection = diagnoses[1].id
+        selection = CommandLine.arguments.contains("--demo-first") ? diagnoses[0].id : diagnoses[1].id
+    }
+
+    func checkHelper() {
+        helperState = HelperClient.shared.state
+        guard helperState == .enabled else { helperReachable = true; return }
+        Task { helperReachable = await HelperClient.shared.reachable() }
+    }
+
+    func repairHelper() {
+        do { try HelperClient.shared.repair() } catch { note = "Could not repair the helper: \(error.localizedDescription)" }
+        helperState = HelperClient.shared.state; checkHelper()
     }
 
     func start() {
+        checkHelper()
         if CommandLine.arguments.contains("--demo") { loadDemo(); return }
         refresh()
         timer?.invalidate()
@@ -69,7 +99,7 @@ import PierCore
             let result = devices.map { Diagnoser.diagnose($0, policy: policy, deep: deepByID["\($0.vendorID):\($0.productID):\($0.locationID)"]) }
             await MainActor.run {
                 self.cachedPolicy = policy; if cached == nil { self.cachedPolicyAt = Date() }
-                self.diagnoses = result
+                self.diagnoses = result; self.record(result)
                 if !(self.selection ?? "").hasPrefix("android:"), self.selection == nil || !result.contains(where: { $0.id == self.selection }) { self.selection = result.first?.id }
             }
         }

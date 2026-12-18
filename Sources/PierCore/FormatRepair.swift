@@ -18,6 +18,12 @@ public enum DiskSafety {
     public static func cleanLabel(_ s: String, max: Int = 11) -> String {
         let f = s.uppercased().filter { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }; return String(f.prefix(max)).isEmpty ? "PIER" : String(f.prefix(max))
     }
+    /// true for disks backed by a disk image (hdiutil). Lets the destructive tools be tested safely without a real drive.
+    public static func isDiskImage(_ bsd: String) -> Bool {
+        let r = MountEngine.run("/usr/sbin/diskutil", ["info", "-plist", bsd])
+        guard let d = (try? PropertyListSerialization.propertyList(from: Data(r.output.utf8), options: [], format: nil)) as? [String: Any] else { return false }
+        return (d["BusProtocol"] as? String) == "Disk Image"
+    }
     /// true only for physical, external, USB-attached disks (disk images and internal disks return false).
     public static func isExternalUSB(_ bsd: String) -> Bool {
         let r = MountEngine.run("/usr/sbin/diskutil", ["info", "-plist", bsd])
@@ -40,10 +46,10 @@ public enum FormatEngine {
         case .hfsplus: return [erase("JHFS+", "GPT")]
         case .ntfs:
             return [erase("ExFAT", "MBR"), PlannedStep(tool: "/usr/sbin/diskutil", args: ["unmountDisk", wholeDisk], description: "Unmount the new volume"),
-                    PlannedStep(tool: "mkntfs", args: ["-F", "-Q", "-L", l, "/dev/r" + part], description: "Make an NTFS filesystem on \(part)")]
+                    PlannedStep(tool: "mkntfs", args: ["-F", "-Q", "-L", l, "/dev/" + part], description: "Make an NTFS filesystem on \(part)")]
         case .ext4:
             return [erase("ExFAT", "MBR"), PlannedStep(tool: "/usr/sbin/diskutil", args: ["unmountDisk", wholeDisk], description: "Unmount the new volume"),
-                    PlannedStep(tool: "mke2fs", args: ["-q", "-t", "ext4", "-L", l.lowercased(), "/dev/r" + part], description: "Make an ext4 filesystem on \(part)")]
+                    PlannedStep(tool: "mke2fs", args: ["-q", "-t", "ext4", "-L", l.lowercased(), "/dev/" + part], description: "Make an ext4 filesystem on \(part)")]
         }
     }
 
@@ -67,8 +73,8 @@ public enum RepairEngine {
     public static func plan(partition: String, fs: String) throws -> PlannedStep {
         guard DiskSafety.isPartition(partition) else { throw DiskSafety.Refusal.invalidName(partition) }
         switch fs.lowercased() {
-        case "ntfs": return PlannedStep(tool: "ntfsfix", args: ["-d", "/dev/r" + partition], description: "Clear the NTFS dirty flag if the volume is consistent (does not replace Windows chkdsk)")
-        case "ext", "ext4", "ext3", "ext2": return PlannedStep(tool: "e2fsck", args: ["-f", "-p", "/dev/r" + partition], description: "Check and repair the ext filesystem automatically")
+        case "ntfs": return PlannedStep(tool: "ntfsfix", args: ["-d", "/dev/" + partition], description: "Clear the NTFS dirty flag if the volume is consistent (does not replace Windows chkdsk)")
+        case "ext", "ext4", "ext3", "ext2": return PlannedStep(tool: "e2fsck", args: ["-f", "-p", "/dev/" + partition], description: "Check and repair the ext filesystem automatically")
         default: return PlannedStep(tool: "/usr/sbin/diskutil", args: ["repairVolume", partition], description: "Check and repair the volume with macOS tools")
         }
     }

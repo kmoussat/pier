@@ -4,7 +4,8 @@ import CryptoKit
 /// Local-only device memory, audit log and organisation allow list. Nothing leaves the Mac. Serial numbers are never stored: devices are keyed by a salted hash of vendor, product and location-independent identity.
 public final class DeviceHistory: @unchecked Sendable {
     public struct Entry: Codable, Sendable { public var key: String; public var name: String; public var firstSeen: Date; public var lastSeen: Date; public var times: Int; public var trusted: Bool }
-    public struct Event: Codable, Sendable { public var time: Date; public var kind: String; public var device: String; public var detail: String }
+    public struct Event: Codable, Sendable { public var time: Date; public var kind: String; public var device: String; public var detail: String
+        public init(time: Date, kind: String, device: String, detail: String) { self.time = time; self.kind = kind; self.device = device; self.detail = detail } }
 
     public static let shared = DeviceHistory()
     private let dir: URL

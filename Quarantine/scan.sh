@@ -26,10 +26,12 @@ EXES=$(find "$W/x" -type f | while read -r f; do h=$(head -c 4 "$f" | xxd -p); c
 SCRIPTS=$(find "$W/x" -type f \( -iname '*.sh' -o -iname '*.bat' -o -iname '*.cmd' -o -iname '*.ps1' -o -iname '*.vbs' -o -iname '*.js' -o -iname '*.command' \) | wc -l)
 ARCH=$(find "$W/x" -type f \( -iname '*.zip' -o -iname '*.7z' -o -iname '*.rar' -o -iname '*.tar*' -o -iname '*.dmg' -o -iname '*.iso' \) | wc -l)
 # Malware scan (Pier test signature only in this prototype; production would add the official ClamAV database)
-clamscan -r --no-summary -d /opt/pier/pier-test.ndb "$W/x" >"$W/clam.log" 2>&1
+DB="-d /opt/pier/pier-test.ndb"; OFFICIAL=false
+if [ -s /var/lib/clamav/main.cvd ] || [ -s /var/lib/clamav/main.cld ]; then DB="-d /var/lib/clamav -d /opt/pier/pier-test.ndb"; OFFICIAL=true; fi
+clamscan -r --no-summary $DB "$W/x" >"$W/clam.log" 2>&1
 INFECTED=$(grep -c ' FOUND$' "$W/clam.log")
 FOUNDLIST=$(grep ' FOUND$' "$W/clam.log" | sed "s#$W/x/##; s/: / => /" | jq -R . | jq -s .)
 jq -n --arg sha "$SHA" --argjson size "$SIZE" --arg fs "$FS" --argjson rc "$RC" --argjson files "$FILES" \
   --argjson autorun "$AUTORUN" --argjson dbl "$DOUBLEEXT" --argjson exes "$EXES" --argjson scripts "$SCRIPTS" --argjson arch "$ARCH" \
-  --argjson infected "$INFECTED" --argjson found "$FOUNDLIST" \
-  '{sha256:$sha, bytes:$size, filesystem:$fs, extractExit:$rc, files:$files, findings:{autorunInf:$autorun, doubleExtension:$dbl, executables:$exes, scripts:$scripts, archives:$arch, malwareSignatures:$infected}, malware:$found}'
+  --argjson infected "$INFECTED" --argjson found "$FOUNDLIST" --argjson official "$OFFICIAL" \
+  '{officialSignatures:$official, sha256:$sha, bytes:$size, filesystem:$fs, extractExit:$rc, files:$files, findings:{autorunInf:$autorun, doubleExtension:$dbl, executables:$exes, scripts:$scripts, archives:$arch, malwareSignatures:$infected}, malware:$found}'

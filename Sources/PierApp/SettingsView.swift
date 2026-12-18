@@ -30,6 +30,7 @@ struct SettingsView: View {
                 LabeledContent("Helper status", value: model.helperState.rawValue)
                 HStack {
                     Button("Enable helper") { model.enableHelper() }.disabled(model.helperState == .enabled)
+                    Button("Repair helper") { model.repairHelper() }.disabled(model.helperState != .enabled)
                     Button("Disable helper") { try? HelperClient.shared.unregister(); model.helperState = HelperClient.shared.state }.disabled(model.helperState != .enabled)
                 }
                 LabeledContent("FUSE-T", value: MountEngine.fuseInstalled() ? "installed" : "not installed")

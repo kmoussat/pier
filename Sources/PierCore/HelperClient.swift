@@ -26,6 +26,18 @@ public final class HelperClient: @unchecked Sendable {
     }
     public func unregister() throws { try service.unregister() }
 
+    /// True if the helper answers within `seconds`. The state can be "enabled" while launchd still points at an old bundle (exit 78).
+    public func reachable(timeout seconds: Double = 6) async -> Bool {
+        await withTaskGroup(of: Bool.self) { g in
+            g.addTask { await self.ping() != nil }
+            g.addTask { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)); return false }
+            let first = await g.next() ?? false; g.cancelAll(); return first
+        }
+    }
+
+    /// Re-registers the helper (unregister, register). The user may have to approve it again in System Settings.
+    public func repair() throws { try? service.unregister(); try register() }
+
     private func connection() -> NSXPCConnection {
         let c = NSXPCConnection(machServiceName: pierHelperMachName, options: .privileged)
         c.remoteObjectInterface = NSXPCInterface(with: PierHelperProtocol.self)

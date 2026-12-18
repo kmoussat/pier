@@ -48,7 +48,7 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>CFBundleShortVersionString</key><string>$VERSION</string><key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
-<key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
+<key>CFBundleLocalizations</key><array><string>en</string><string>fr</string><string>es</string><string>de</string></array>
 </dict></plist>
 PL
 codesign --force --sign - "$APP/Contents/Frameworks/"*.dylib 2>/dev/null || true

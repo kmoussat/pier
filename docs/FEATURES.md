@@ -1,0 +1,38 @@
+# Feature status (v0.2.0, 2026-12-18)
+
+Legend: DONE = built and tested here (unit tests or a real run); PARTIAL = built, some part untested; NOT DONE = reason given.
+
+| Feature | Status | Where | Tested how |
+|---|---|---|---|
+| Diagnostics (layers, verdicts, policy detection from log) | DONE | PierCore, `pier diag` | real devices, 10 unit tests |
+| USB descriptor screening (BadUSB: storage + keyboard/network) | DONE | `USBStorageDevice.behaviourWarnings`, layer "Device behaviour" | unit tests; no malicious device available |
+| Device history, trusted/new badge, local audit log | DONE | `DeviceHistory`, `pier history`, `pier events` | unit tests |
+| Organisation allow list (managed preference `AllowedUSBIDs`) | PARTIAL | `OrganisationPolicy` | unit test; not tried with a real MDM profile |
+| IT report export + exception-request template | DONE | `ITReport`, `pier report`, app button | unit test, CLI |
+| Safe eject (flush, unmount Pier mounts, eject disk) | PARTIAL | `SafeEject`, `pier eject`, app button | guards unit-tested; no unblocked USB disk to eject |
+| Capacity and speed test (write/read-back, hints) | DONE | `CapacityTest`, `pier test` | unit test and real run on the internal disk (counterfeit detection needs a real fake drive) |
+| Format wizard + "Mac and Windows" advisor | DONE | `FormatAdvisor`, `FormatEngine`, app sheet, `pier format` | exFAT, NTFS, ext4 formatted on an attached disk image; not on a real USB disk |
+| Repair (NTFS ntfsfix, ext e2fsck, others diskutil) | DONE | `RepairEngine`, `pier repair` | same disk image |
+| Transfer queue with checksum verification, resume, speed limit | DONE | `TransferEngine`, `pier copy`, app "Copy files" and drag-and-drop | unit tests (resume, corrupted partial, skip identical) |
+| Clean for Windows | DONE | `Cleaner`, `pier clean`, app button | unit test, CLI |
+| Disk usage and duplicate finder | DONE (list view, no treemap) | `DiskAnalysis`, `pier usage`, `pier dupes` | unit test |
+| Rescue copy (read-only image, bad-range log, SHA-256) | DONE | `Rescue`, `pier rescue`, helper, app button | unit test on a file; raw device path not run on a failing drive |
+| Encrypted vault (AES-256 sparse bundle) | DONE | `Vault`, `pier vault`, app sheet | unit test (create, wrong passphrase, open, close) |
+| Android over ADB: browse, send, download, delete | DONE | `AndroidADB`, app | real Pixel |
+| Android photo import with duplicate detection, folder backup | PARTIAL | `AndroidImport`, `pier android import`, app buttons | built, not run against the phone's photos |
+| Android wireless pairing | PARTIAL | `pier android pair/connect`, app sheet | built, not run |
+| Quarantine inspect (no network, stdin image, 7-Zip) | DONE | `Quarantine/`, `Scripts/quarantine-scan.sh` | test image, official ClamAV database |
+| Official ClamAV database, controlled update channel | DONE | `Quarantine/update-db.sh` (separate network container, read-only volume for scanning) | real download and scan |
+| Release with macOS quarantine flag | DONE | `Quarantine/release.sh` | test image: flagged file and autorun removed, flag set |
+| Helper: format, repair, rescue with policy and USB-only gates | PARTIAL | `PierHelper` | gates tested by refusals; destructive paths tested via the CLI on disk images |
+| Languages: English, French, Spanish, German | PARTIAL | `Resources/*.lproj` | core diagnostics fully; app labels partly; not reviewed by native speakers |
+| VoiceOver | PARTIAL | labels on key controls | no full pass done |
+| Universal (Intel + Apple Silicon) installer | DONE | `Scripts/build-pkg.sh` | Apple Silicon install/upgrade; Intel slice run under Rosetta |
+
+## Not built, and why
+- **Stage mode and live read/write through Linux (XFS, Btrfs, F2FS, ZFS):** needs a block device handed to a Linux guest and a file-level write-back path; days of work and real-hardware tests. Design is in `docs/QUARANTINE.md`.
+- **BitLocker / LUKS unlock:** no usable macOS tooling (dislocker and cryptsetup are Linux-only); the realistic route is the Linux guest above.
+- **Own MTP client, camera (PTP), iPhone photos:** libmtp is unreliable on this Mac/phone pair; iPhone needs libimobiledevice work; each is a project.
+- **SMART / flash wear:** only possible through bridge-specific ATA pass-through (needs smartmontools and a SATA bridge); no suitable hardware here.
+- **Document sanitising (convert to safe PDF):** needs an office suite inside the guest.
+- **Treemap graphics, Shortcuts/AppleScript actions, Raycast/Alfred, Sparkle updates, Homebrew cask, SMB/SFTP shares, opt-in compatibility database:** not started. Sparkle, notarization and the cask need a Developer ID and a hosted release.

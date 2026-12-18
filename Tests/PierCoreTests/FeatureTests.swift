@@ -17,7 +17,7 @@ private func device(classes: [Int] = [8]) -> USBStorageDevice {
     @Test func diskNames() { #expect(DiskSafety.isWholeDisk("disk4")); #expect(!DiskSafety.isWholeDisk("disk4s1")); #expect(DiskSafety.isPartition("disk12s3")); #expect(!DiskSafety.isWholeDisk("../etc")); #expect(!DiskSafety.isPartition("disk4s1; rm -rf /")) }
     @Test func labelsAreSanitised() { #expect(DiskSafety.cleanLabel("my usb; rm -rf /") == "MYUSBRM-RF"); #expect(DiskSafety.cleanLabel("") == "PIER") }
     @Test func formatPlansRefuseBadNames() { #expect((try? FormatEngine.plan(wholeDisk: "disk4s1", target: .exfat, label: "X")) == nil); #expect((try? FormatEngine.plan(wholeDisk: "/dev/disk0", target: .exfat, label: "X")) == nil) }
-    @Test func ntfsPlanHasThreeSteps() throws { let p = try FormatEngine.plan(wholeDisk: "disk5", target: .ntfs, label: "Data"); #expect(p.count == 3); #expect(p.last?.tool == "mkntfs"); #expect(p.last?.args.last == "/dev/rdisk5s1") }
+    @Test func ntfsPlanHasThreeSteps() throws { let p = try FormatEngine.plan(wholeDisk: "disk5", target: .ntfs, label: "Data"); #expect(p.count == 3); #expect(p.last?.tool == "mkntfs"); #expect(p.last?.args.last == "/dev/disk5s1") }
     @Test func repairPlans() throws { #expect(try RepairEngine.plan(partition: "disk5s1", fs: "ntfs").tool == "ntfsfix"); #expect(try RepairEngine.plan(partition: "disk5s1", fs: "ext4").tool == "e2fsck"); #expect(try RepairEngine.plan(partition: "disk5s1", fs: "exfat").tool == "/usr/sbin/diskutil") }
     @Test func internalDiskIsNotExternalUSB() { #expect(!DiskSafety.isExternalUSB("disk0")); #expect(SafeEject.wholeDisk(of: "disk4s2") == "disk4") }
     @Test func ejectRefusesPartitionName() { #expect(!SafeEject.eject(wholeDisk: "disk4s1").ok) }
