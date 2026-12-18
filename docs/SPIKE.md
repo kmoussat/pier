@@ -88,3 +88,9 @@ XFS, Btrfs, F2FS, ZFS (kext-based OpenZFS on OS X only), LUKS (cryptsetup), BitL
 
 ### Android MTP: libmtp installed, NO PHONE ATTACHED
 `brew install libmtp libusb`: `mtp-detect` runs and reports "No raw devices found" (libmtp 1.1.23). No Android or MTP device on the USB bus (only hubs, the Cruzer stick and a USB-C AV adapter). Android Studio's `adb` exists at ~/Library/Android/sdk/platform-tools/adb; `adb devices` lists no device. Next: when a phone is attached in File Transfer mode, run `mtp-detect`, `mtp-files`, `mtp-getfile`, `mtp-sendfile`, then try a libmtp-based FUSE driver (simple-mtpfs-style) on FUSE-T, and compare with an FSKit `mtp://` module (needs paid account).
+
+## Android MTP spike, first results (2026-12-18, Pixel 9 Pro over USB, MTP mode)
+- The phone enumerates as 18d1:4ee1 with an MTP interface (class 6). macOS's own `ptpcamerad` (Image Capture) holds that interface, and Chrome holds a device user client: as a normal user `mtp-detect` fails with `libusb_claim_interface = -3 (access)`. As root libusb takes the interface over and `mtp-detect` works: device info, vendor extensions microsoft.com and android.com. So Pier's MTP access needs the privileged helper, and it must expect `ptpcamerad` (and Google's Android File Transfer Agent) to be competing.
+- No device-control block events were logged for the phone (endpoint security did not block MTP).
+- `mtp-folders` (whole-tree listing) hangs for minutes on a phone with a large library: Pier must list one folder at a time (`LIBMTP_Get_Files_And_Folders` with a parent id), never walk the tree.
+- Opening a session after the first interrupted run failed with `PTP_ERROR_IO: failed to open session` and a USB reset: likely the phone was locked or a stale session was open. Phone must be unlocked and set to File transfer; the app should say so. Round-trip test tool: `spike/diag/pier-mtp-test.c` (`--write` creates "Pier-test", uploads, downloads, compares, deletes).
