@@ -1,6 +1,7 @@
 import Foundation
 import PierCore
 
+setvbuf(stdout, nil, _IONBF, 0)
 let args = Array(CommandLine.arguments.dropFirst())
 func flag(_ f: String) -> Bool { args.contains(f) }
 
@@ -78,6 +79,12 @@ case "vault":
         else if sub == "close", args.count > 2 { print(Vault.close(args[2]) ? "closed" : "could not close") }
         else { print("usage: pier vault create FOLDER NAME [--size-gb N] | open BUNDLE | close MOUNTPOINT   (passphrase from the prompt or PIER_PASSPHRASE)") }
     } catch { print("error: \(error.localizedDescription)"); exit(1) }; exit(0)
+case "network":
+    let sema = DispatchSemaphore(value: 0)
+    Task.detached { let list = await NetworkScanner.scan(progress: { print($0) })
+        for d in list { print("\(d.ip)\t\(d.kind.label)\t(\(d.confidence.rawValue))\t\(d.displayName)\t\(d.vendor ?? "-")\(d.randomizedMAC ? " [private MAC]" : "")\(d.adbConnectPort.map { " [adb connect :\($0)]" } ?? "")\(d.adbPairingPort.map { " [adb pairing :\($0)]" } ?? "")") }
+        print("\(list.count) device(s)"); sema.signal() }
+    sema.wait(); exit(0)
 case "history":
     for e in DeviceHistory.shared.all() { print("\(e.trusted ? "trusted" : "seen   ")  \(e.name)  first \(e.firstSeen)  \(e.times)x") }; exit(0)
 case "events":

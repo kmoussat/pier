@@ -32,7 +32,7 @@ public enum AndroidADB {
     }
 
     @discardableResult
-    static func run(_ args: [String], serial: String? = nil) -> (status: Int32, output: String) {
+    public static func run(_ args: [String], serial: String? = nil) -> (status: Int32, output: String) {
         guard let adb = adbPath() else { return (-1, "adb not found. Install Android platform-tools (brew install --cask android-platform-tools).") }
         return MountEngine.run(adb, (serial.map { ["-s", $0] } ?? []) + args)
     }

@@ -48,6 +48,7 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>CFBundleShortVersionString</key><string>$VERSION</string><key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>NSLocalNetworkUsageDescription</key><string>Pier looks for phones and other devices on your Wi-Fi so you can connect to them. It only talks to devices on your own network.</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string><string>es</string><string>de</string></array>
 </dict></plist>
 PL

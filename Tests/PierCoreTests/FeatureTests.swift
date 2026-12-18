@@ -90,3 +90,18 @@ private func device(classes: [Int] = [8]) -> USBStorageDevice {
         #expect(DeviceHistory(directory: d).all().count == 1)   // persisted
     }
 }
+
+@Suite struct NetworkTests {
+    @Test func randomisedMAC() { #expect(NetworkScanner.isRandomized("da:a1:19:00:11:22")); #expect(!NetworkScanner.isRandomized("3c:5a:b4:00:11:22")) }
+    @Test func vendorLookup() { let v = NetworkScanner.vendor(forMAC: "00:1a:11:aa:bb:cc"); #expect(v?.contains("Google") == true) }
+    @Test func adbServiceMeansAndroid() { let r = NetworkScanner.classify(hostname: nil, vendor: nil, randomized: true, ports: [], isGateway: false, adbConnect: 41234, adbPairing: nil); #expect(r.0 == .androidPhone); #expect(r.1 == .high) }
+    @Test func hostnameHints() {
+        #expect(NetworkScanner.classify(hostname: "Pixel-9-Pro.lan", vendor: nil, randomized: true, ports: [], isGateway: false, adbConnect: nil, adbPairing: nil).0 == .androidPhone)
+        #expect(NetworkScanner.classify(hostname: "Kens-iPhone.lan", vendor: nil, randomized: true, ports: [], isGateway: false, adbConnect: nil, adbPairing: nil).0 == .applePhone)
+        #expect(NetworkScanner.classify(hostname: nil, vendor: "TP-Link Systems", randomized: false, ports: [80], isGateway: true, adbConnect: nil, adbPairing: nil).0 == .router)
+        #expect(NetworkScanner.classify(hostname: nil, vendor: nil, randomized: false, ports: [9100], isGateway: false, adbConnect: nil, adbPairing: nil).0 == .printer)
+    }
+    @Test func randomisedWithoutHintsLooksLikeAPhone() { let r = NetworkScanner.classify(hostname: nil, vendor: nil, randomized: true, ports: [], isGateway: false, adbConnect: nil, adbPairing: nil); #expect(r.0 == .phoneOrTablet); #expect(r.1 == .low); #expect(r.2.first?.contains("randomised") == true) }
+    @Test func randomisedWithServicesStaysUnknown() { let r = NetworkScanner.classify(hostname: nil, vendor: nil, randomized: true, ports: [22], isGateway: false, adbConnect: nil, adbPairing: nil); #expect(r.0 == .unknown) }
+    @Test func brandWithoutRandomisationIsMediumAndroid() { let r = NetworkScanner.classify(hostname: nil, vendor: "Samsung Electronics Co.,Ltd", randomized: false, ports: [], isGateway: false, adbConnect: nil, adbPairing: nil); #expect(r.0 == .androidPhone); #expect(r.1 == .medium) }
+}
