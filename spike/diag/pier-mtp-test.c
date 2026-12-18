@@ -12,7 +12,7 @@ int main(int argc, char **argv) {
   LIBMTP_mtpdevice_t *d = LIBMTP_Get_First_Device();
   if (!d) { puts("no MTP device (or interface busy: run as root)"); return 1; }
   puts("connected"); char *m = LIBMTP_Get_Modelname(d); printf("model: %s\n", m ? m : "?");
-  if (LIBMTP_Get_Storage(d, LIBMTP_STORAGE_SORTBY_NOTSORTED)) { puts("could not read storage"); return 1; }
+  if (LIBMTP_Get_Storage(d, LIBMTP_STORAGE_SORTBY_NOTSORTED)) { puts("could not read storage"); LIBMTP_Dump_Errorstack(d); return 1; }
   for (LIBMTP_devicestorage_t *s = d->storage; s; s = s->next)
     printf("storage %u: %s, %.1f GB free of %.1f GB\n", s->id, s->StorageDescription ? s->StorageDescription : "?", s->FreeSpaceInBytes / 1e9, s->MaxCapacity / 1e9);
   LIBMTP_devicestorage_t *st = d->storage; if (!st) return 1; puts("listing root...");
