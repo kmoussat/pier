@@ -5,6 +5,7 @@ import PierCore
 
 @main struct PierApp: App {
     @StateObject private var model = DiagModel()
+    @StateObject private var android = AndroidModel()
     @AppStorage("showMenuBarIcon") private var showMenuBar = true
 
     init() {
@@ -37,7 +38,7 @@ import PierCore
     }
 
     var body: some Scene {
-        WindowGroup("Pier", id: "main") { ContentView(model: model) }
+        WindowGroup("Pier", id: "main") { ContentView(model: model, android: android) }
             .commands { AboutCommand() }
         Window("About Pier", id: "about") { AboutView() }.windowResizability(.contentSize)
         Settings { SettingsView(model: model) }

@@ -24,6 +24,20 @@ if args.first == "deep", args.count >= 3, let vid = Int(args[1]), let pid = Int(
     exit(0)
 }
 
+if args.first == "android" {
+    // pier android list | ls PATH | pull REMOTE LOCAL | push LOCAL REMOTE   (needs USB debugging; uses adb)
+    let devs = AndroidADB.devices()
+    guard let d = devs.first(where: { $0.state == .device }) else { print(devs.isEmpty ? "No Android device. Enable USB debugging and connect it." : "Android device found but not authorised: unlock it and tap Allow."); exit(1) }
+    switch args.count > 1 ? args[1] : "list" {
+    case "ls": for e in AndroidADB.list(d, path: args.count > 2 ? args[2] : "/sdcard") { print("\(e.isDirectory ? "d" : "-") \(e.size)\t\(e.modified)\t\(e.name)") }
+    case "pull": if args.count > 3 { print(AndroidADB.pull(d, remote: args[2], to: args[3]) ?? "ok") }
+    case "push": if args.count > 3 { print(AndroidADB.push(d, local: args[2], to: args[3]) ?? "ok") }
+    default:
+        print("\(d.model) (\(d.transport))"); if let st = AndroidADB.storage(d) { print("storage: \(ByteCountFormatter.string(fromByteCount: st.usedBytes, countStyle: .file)) used of \(ByteCountFormatter.string(fromByteCount: st.totalBytes, countStyle: .file))") }
+    }
+    exit(0)
+}
+
 if args.first == "mount" || args.first == "unmount" {
     // pier mount IMAGE_OR_BSDNAME --fs ntfs|ext --at DIR [--ro] [--name NAME]    pier unmount DIR
     func opt(_ n: String) -> String? { args.firstIndex(of: n).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }

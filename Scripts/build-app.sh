@@ -7,7 +7,7 @@ VERSION=${VERSION:-0.1.0}
 ARCHS="--arch arm64 --arch x86_64"; [ "${ARM_ONLY:-0}" = 1 ] && ARCHS=""
 swift build -c release $ARCHS
 BIN=$(swift build -c release $ARCHS --show-bin-path)
-APP=dist/Pier.app; rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
+FINAL=dist/Pier.app; APP=dist/.staging/Pier.app; rm -rf dist/.staging; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 cp "$BIN/PierApp" "$APP/Contents/MacOS/Pier"; cp "$BIN/pier" "$APP/Contents/Helpers/pier"; cp "$BIN/pier-helper" "$APP/Contents/Helpers/pier-helper"
 mkdir -p "$APP/Contents/Library/LaunchDaemons"
 cat > "$APP/Contents/Library/LaunchDaemons/io.github.kmoussat.pier.helper.plist" <<PL
@@ -57,4 +57,5 @@ for h in "$APP/Contents/Helpers/"*; do
 done
 codesign --force --sign - "$APP"
 codesign -dv "$APP" 2>&1 | grep -E "Identifier|Signature" || true
-echo "built $APP"
+mkdir -p "$FINAL"; rsync -a --delete "$APP/" "$FINAL/"; rm -rf dist/.staging
+echo "built $FINAL"

@@ -131,6 +131,7 @@ struct HelperFooter: View {
 
 struct ContentView: View {
     @ObservedObject var model: DiagModel
+    @ObservedObject var android: AndroidModel
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     var body: some View {
@@ -140,15 +141,26 @@ struct ContentView: View {
                     Section("Devices") {
                         ForEach(model.diagnoses) { DeviceRow(dx: $0).tag($0.id) }
                     }
+                    Section("Android") {
+                        ForEach(android.devices) { d in
+                            HStack(spacing: 10) {
+                                Image(systemName: "smartphone").font(.title2).foregroundStyle(d.state == .device ? Color.green : Color.orange).frame(width: 28)
+                                VStack(alignment: .leading, spacing: 2) { Text(d.model).font(.headline).lineLimit(1); Text(d.state == .device ? (d.transport == "wifi" ? "Ready (Wi-Fi)" : "Ready (USB)") : "Needs your approval").font(.caption).foregroundStyle(.secondary) }
+                            }.padding(.vertical, 4).tag("android:" + d.id)
+                        }
+                        if android.devices.isEmpty { Text(android.adbAvailable ? "Turn on USB debugging to connect a phone." : "Install Android platform-tools to connect a phone.").font(.caption).foregroundStyle(.secondary) }
+                    }
                 }
                 Divider()
                 HelperFooter(model: model)
             }.navigationSplitViewColumnWidth(min: 230, ideal: 260)
         } detail: {
-            if let dx = model.diagnoses.first(where: { $0.id == model.selection }) { DetailView(dx: dx, model: model) } else { EmptyState() }
+            if let sel = model.selection, sel.hasPrefix("android:"), let d = android.devices.first(where: { "android:" + $0.id == sel }) { AndroidDetailView(device: d, model: android).id(d.id) }
+            else if let dx = model.diagnoses.first(where: { $0.id == model.selection }) { DetailView(dx: dx, model: model) } else { EmptyState() }
         }
         .frame(minWidth: 820, minHeight: 520)
-        .onAppear { model.start(); if CommandLine.arguments.contains("--open-about") { openWindow(id: "about") }; if CommandLine.arguments.contains("--open-settings") { openSettings() } }
+        .onAppear { model.start(); android.start(); if CommandLine.arguments.contains("--open-about") { openWindow(id: "about") }; if CommandLine.arguments.contains("--open-settings") { openSettings() }
+            if CommandLine.arguments.contains("--select-android") { Task { try? await Task.sleep(nanoseconds: 3_500_000_000); if let d = android.devices.first { model.selection = "android:" + d.id } } } }
         .toolbar { ToolbarItem { Button { model.refresh(force: true) } label: { Label("Refresh", systemImage: "arrow.clockwise") } } }
     }
 }

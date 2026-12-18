@@ -70,7 +70,7 @@ import PierCore
             await MainActor.run {
                 self.cachedPolicy = policy; if cached == nil { self.cachedPolicyAt = Date() }
                 self.diagnoses = result
-                if self.selection == nil || !result.contains(where: { $0.id == self.selection }) { self.selection = result.first?.id }
+                if !(self.selection ?? "").hasPrefix("android:"), self.selection == nil || !result.contains(where: { $0.id == self.selection }) { self.selection = result.first?.id }
             }
         }
     }
