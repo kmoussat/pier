@@ -1,0 +1,6 @@
+#!/bin/sh
+# Pier postinstall: runs as root after the files are installed.
+# Remove a stale launchd job for the helper (left over from an earlier install at another path), otherwise launchd
+# keeps resolving the old bundle location and the helper fails with exit 78. The app registers the helper again on demand.
+/bin/launchctl bootout system/io.github.kmoussat.pier.helper >/dev/null 2>&1 || true
+exit 0
