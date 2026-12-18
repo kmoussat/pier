@@ -8,14 +8,14 @@
 #include <libmtp.h>
 int main(int argc, char **argv) {
   int dowrite = argc > 1 && !strcmp(argv[1], "--write");
-  LIBMTP_Init();
+  setvbuf(stdout, NULL, _IONBF, 0); LIBMTP_Init(); puts("init ok, connecting...");
   LIBMTP_mtpdevice_t *d = LIBMTP_Get_First_Device();
   if (!d) { puts("no MTP device (or interface busy: run as root)"); return 1; }
-  char *m = LIBMTP_Get_Modelname(d); printf("model: %s\n", m ? m : "?");
+  puts("connected"); char *m = LIBMTP_Get_Modelname(d); printf("model: %s\n", m ? m : "?");
   if (LIBMTP_Get_Storage(d, LIBMTP_STORAGE_SORTBY_NOTSORTED)) { puts("could not read storage"); return 1; }
   for (LIBMTP_devicestorage_t *s = d->storage; s; s = s->next)
     printf("storage %u: %s, %.1f GB free of %.1f GB\n", s->id, s->StorageDescription ? s->StorageDescription : "?", s->FreeSpaceInBytes / 1e9, s->MaxCapacity / 1e9);
-  LIBMTP_devicestorage_t *st = d->storage; if (!st) return 1;
+  LIBMTP_devicestorage_t *st = d->storage; if (!st) return 1; puts("listing root...");
   LIBMTP_file_t *f = LIBMTP_Get_Files_And_Folders(d, st->id, 0xffffffff), *it;
   int nf = 0, nd = 0; for (it = f; it; it = it->next) { if (it->filetype == LIBMTP_FILETYPE_FOLDER) { nd++; printf("  [dir] %s\n", it->filename); } else nf++; }
   printf("top level: %d folders, %d files\n", nd, nf);
