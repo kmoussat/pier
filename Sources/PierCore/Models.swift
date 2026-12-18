@@ -50,6 +50,7 @@ public struct PolicyItem: Codable, Sendable {
     public var finding: String
     public var effect: PolicyEffect
     public var verified: Bool       // true when the finding is read directly from a policy value, false when inferred from the presence of software
+    public init(source: String, finding: String, effect: PolicyEffect, verified: Bool) { self.source = source; self.finding = finding; self.effect = effect; self.verified = verified }
 }
 
 public struct PolicyEvidence: Codable, Sendable {
@@ -80,6 +81,10 @@ public struct DeepProbeResult: Codable, Sendable {
     public var firstPartitionType: Int
     public var gptPresent: Bool
     public var writeProtected: Bool?
+    public init(attempted: Bool, errorCode: Int, errorText: String, ready: Bool, inquiry: String, capacityBytes: UInt64, blockSize: Int, senseKey: Int, asc: Int, ascq: Int, mbrSignatureOK: Bool, firstPartitionType: Int, gptPresent: Bool, writeProtected: Bool?) {
+        self.attempted = attempted; self.errorCode = errorCode; self.errorText = errorText; self.ready = ready; self.inquiry = inquiry; self.capacityBytes = capacityBytes; self.blockSize = blockSize
+        self.senseKey = senseKey; self.asc = asc; self.ascq = ascq; self.mbrSignatureOK = mbrSignatureOK; self.firstPartitionType = firstPartitionType; self.gptPresent = gptPresent; self.writeProtected = writeProtected
+    }
     public var worked: Bool { attempted && errorCode == 0 }
     public var healthy: Bool { worked && ready && capacityBytes > 0 && senseKey == 0 }
 }

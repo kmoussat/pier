@@ -4,6 +4,8 @@ Read and write external drives and Android phones on macOS: NTFS, exFAT, FAT32, 
 
 **Status: early development.** The first working piece is the **device diagnostics**: Pier explains, in plain language, why a USB drive does or does not show up, including when a management or security policy on the Mac is the likely reason. File-system drivers and Android transfer are still at the feasibility-spike stage (see `docs/SPIKE.md`, `docs/PLAN.md`).
 
+![Pier main window (demo data)](docs/img/main-window.png)
+
 ## What works today
 - `pier list`, `pier diag [--deep] [--json] [--all]`, `pier policy`: scan USB mass-storage devices, check each layer (USB bus, port and adapters, device type, macOS storage driver, disk, mount, local policies, optional SCSI self-check) and give one verdict with suggested actions. English and French strings so far.
 - `Pier.app` (SwiftUI): the same diagnosis in a window, with "Run deep check" (asks for the administrator password through the system dialog; read-only SCSI queries) and "Copy diagnostics".

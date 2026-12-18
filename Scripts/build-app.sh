@@ -21,6 +21,8 @@ cat > "$APP/Contents/Library/LaunchDaemons/io.github.kmoussat.pier.helper.plist"
 </dict></plist>
 PL
 cp -R "$BIN"/Pier_PierCore.bundle "$APP/Contents/Resources/" 2>/dev/null || true
+cp Resources/Pier.icns "$APP/Contents/Resources/Pier.icns"
+cp -R Resources/App/*.lproj "$APP/Contents/Resources/"
 # libusb is linked dynamically from Homebrew; bundle a copy so the app runs without it.
 LIB=$(otool -L "$BIN/pier" | awk '/libusb-1.0/{print $1; exit}')
 if [ -n "$LIB" ] && [ -f "$LIB" ]; then
@@ -42,7 +44,7 @@ cat > "$APP/Contents/Info.plist" <<PL
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>io.github.kmoussat.pier</string>
 <key>CFBundleName</key><string>Pier</string><key>CFBundleDisplayName</key><string>Pier</string>
-<key>CFBundleExecutable</key><string>Pier</string><key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleExecutable</key><string>Pier</string><key>CFBundleIconFile</key><string>Pier</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string><key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDevelopmentRegion</key><string>en</string>

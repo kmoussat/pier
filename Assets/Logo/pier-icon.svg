@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0A4F66"/>
+      <stop offset="1" stop-color="#17B3C9"/>
+    </linearGradient>
+    <linearGradient id="plank" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D9F4F8"/>
+    </linearGradient>
+    <clipPath id="clip"><rect x="0" y="0" width="1024" height="1024" rx="228"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#bg)"/>
+  <g clip-path="url(#clip)">
+    <!-- water ripples -->
+    <g fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="14" stroke-linecap="round">
+      <path d="M96 790 q60 -34 120 0 t120 0"/>
+      <path d="M688 790 q60 -34 120 0 t120 0"/>
+      <path d="M40 880 q70 -40 140 0 t140 0"/>
+      <path d="M704 880 q70 -40 140 0 t140 0"/>
+    </g>
+    <!-- walkway: five planks -->
+    <g fill="url(#plank)">
+      <rect x="412" y="330" width="200" height="86" rx="20"/>
+      <rect x="402" y="432" width="220" height="86" rx="20"/>
+      <rect x="392" y="534" width="240" height="86" rx="20"/>
+      <rect x="382" y="636" width="260" height="86" rx="20"/>
+      <rect x="372" y="738" width="280" height="86" rx="20"/>
+    </g>
+    <!-- connector tab at the far end of the pier -->
+    <rect x="432" y="196" width="160" height="104" rx="26" fill="#FFFFFF"/>
+    <rect x="466" y="148" width="34" height="62" rx="12" fill="#FFFFFF"/>
+    <rect x="524" y="148" width="34" height="62" rx="12" fill="#FFFFFF"/>
+    <rect x="478" y="226" width="68" height="20" rx="10" fill="#0E7F95" fill-opacity="0.55"/>
+  </g>
+</svg>
