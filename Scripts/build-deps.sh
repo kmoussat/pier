@@ -34,5 +34,5 @@ lipo -create $ROOT/build/arm64/prefix/lib/libusb-1.0.a $ROOT/build/x86_64/prefix
 cp -R "$ROOT/build/arm64/prefix/include/libusb-1.0" "$OUT/include/"
 lipo -create $ROOT/build/arm64/ntfs-prefix/lib/libntfs-3g.92.dylib $ROOT/build/x86_64/ntfs-prefix/lib/libntfs-3g.92.dylib -output "$OUT/lib/libntfs-3g.92.dylib"
 mk() { lipo -create "$ROOT/build/arm64/$1" "$ROOT/build/x86_64/$1" -output "$OUT/bin/$2"; }
-mk ntfs/src/.libs/ntfs-3g ntfs-3g; mk ntfs/ntfsprogs/.libs/ntfsfix ntfsfix; mk e2fs/misc/fuse2fs fuse2fs; mk e2fs/e2fsck/e2fsck e2fsck
+mk ntfs/src/.libs/ntfs-3g ntfs-3g; mk ntfs/ntfsprogs/.libs/ntfsfix ntfsfix; mk e2fs/misc/fuse2fs fuse2fs; mk e2fs/e2fsck/e2fsck e2fsck; mk ntfs/ntfsprogs/.libs/mkntfs mkntfs; mk e2fs/misc/mke2fs mke2fs
 for f in "$OUT"/bin/* "$OUT"/lib/*.dylib; do lipo -info "$f"; done

@@ -14,6 +14,8 @@ public enum Diagnoser {
             d.hasTransportDriver ? (d.hasSCSILogicalUnit ? L10n.t("layer.driver.ok") : L10n.t("layer.driver.noLUN")) : L10n.t("layer.driver.none"))
         add(L10n.t("layer.media"), d.hasMedia ? .ok : .failed, d.hasMedia ? L10n.f("layer.media.ok", d.bsdNames.joined(separator: ", ")) : L10n.t("layer.media.none"))
         add(L10n.t("layer.mount"), d.isMounted ? .ok : (d.hasMedia ? .warning : .skipped), d.isMounted ? d.mountPoints.joined(separator: ", ") : L10n.t("layer.mount.none"))
+        let bw = d.behaviourWarnings
+        add(L10n.t("layer.behaviour"), bw.isEmpty ? .ok : .warning, bw.isEmpty ? L10n.t("layer.behaviour.ok") : bw.joined(separator: " "))
         let pStatus: LayerStatus = policy.definitelyBlocks ? .failed : (policy.maybeBlocks ? .warning : .ok)
         add(L10n.t("layer.policy"), pStatus, policy.items.isEmpty ? L10n.t("layer.policy.none") : policy.items.map { $0.finding }.joined(separator: " "))
         if let deep {

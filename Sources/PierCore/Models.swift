@@ -25,11 +25,22 @@ public struct USBStorageDevice: Codable, Sendable, Identifiable {
     public var driverClasses: [String]  // IOKit classes found under the device (storage stack)
     public var bsdNames: [String]       // whole-disk and partition BSD names (IOMedia)
     public var mountPoints: [String]
+    /// Every USB interface class the device exposes (8 = storage, 3 = keyboard/mouse, 2/10 = network/serial, 255 = vendor specific).
+    public var allInterfaceClasses: [Int] = []
 
-    public init(name: String, vendorName: String, vendorID: Int, productID: Int, locationID: Int, speed: String, requestedPowerMA: Int?, behindHubs: [String], interfaceClass: Int?, interfaceProtocol: Int?, driverClasses: [String], bsdNames: [String], mountPoints: [String]) {
+    public init(name: String, vendorName: String, vendorID: Int, productID: Int, locationID: Int, speed: String, requestedPowerMA: Int?, behindHubs: [String], interfaceClass: Int?, interfaceProtocol: Int?, driverClasses: [String], bsdNames: [String], mountPoints: [String], allInterfaceClasses: [Int] = []) {
         self.name = name; self.vendorName = vendorName; self.vendorID = vendorID; self.productID = productID; self.locationID = locationID; self.speed = speed
         self.requestedPowerMA = requestedPowerMA; self.behindHubs = behindHubs; self.interfaceClass = interfaceClass; self.interfaceProtocol = interfaceProtocol
-        self.driverClasses = driverClasses; self.bsdNames = bsdNames; self.mountPoints = mountPoints
+        self.driverClasses = driverClasses; self.bsdNames = bsdNames; self.mountPoints = mountPoints; self.allInterfaceClasses = allInterfaceClasses
+    }
+    /// BadUSB screening: a "storage" device that also acts as a keyboard, network adapter or serial port.
+    public var behaviourWarnings: [String] {
+        var w: [String] = []
+        let c = Set(allInterfaceClasses)
+        if c.contains(3) { w.append("It also presents itself as a keyboard or mouse (HID). A storage device has no reason to do that: this is how BadUSB attacks type commands.") }
+        if c.contains(2) || c.contains(10) || c.contains(0xE0) { w.append("It also presents a network or serial interface.") }
+        if c.contains(255) && c.contains(8) { w.append("It has a vendor-specific interface next to storage (common for encrypted drives and vendor tools, but worth knowing).") }
+        return w
     }
 
     public var isMassStorageClass: Bool { interfaceClass == 8 }

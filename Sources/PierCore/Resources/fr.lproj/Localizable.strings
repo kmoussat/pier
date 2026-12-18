@@ -51,3 +51,5 @@
 "action.otherDevice" = "Essayez un autre appareil pour confirmer que ce n'est pas le Mac.";
 "action.backup" = "Si l'appareil contient des fichiers importants, cessez de l'utiliser et copiez-les depuis un autre ordinateur.";
 "action.restart" = "Redémarrez le Mac et rebranchez l'appareil.";
+"layer.behaviour" = "Comportement de l'appareil";
+"layer.behaviour.ok" = "Il se présente uniquement comme un périphérique de stockage.";

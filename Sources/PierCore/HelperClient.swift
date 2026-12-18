@@ -53,6 +53,18 @@ public final class HelperClient: @unchecked Sendable {
         guard let d = r.0, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let mp = o["mountPoint"] as? String else { return .failure(.failed("No answer from the helper.")) }
         return .success(MountResult(mountPoint: mp, readOnly: (o["readOnly"] as? Bool) ?? false, notes: (o["notes"] as? [String]) ?? []))
     }
+    public func format(wholeDisk: String, target: FormatTarget, label: String) async -> (log: String?, error: String?) {
+        let r: (String?, String?) = await proxy({ p, done in p.format(wholeDisk: wholeDisk, target: target.rawValue, label: label) { done(($0, $1)) } }, fallback: (nil, "The Pier helper is not running."))
+        return (r.0, r.1)
+    }
+    public func repair(partition: String, fs: String) async -> (log: String?, error: String?) {
+        let r: (String?, String?) = await proxy({ p, done in p.repair(partition: partition, fs: fs) { done(($0, $1)) } }, fallback: (nil, "The Pier helper is not running."))
+        return (r.0, r.1)
+    }
+    public func rescue(source: String, destination: String) async -> (json: Data?, error: String?) {
+        let r: (Data?, String?) = await proxy({ p, done in p.rescue(source: source, destination: destination) { done(($0, $1)) } }, fallback: (nil, "The Pier helper is not running."))
+        return (r.0, r.1)
+    }
     public func unmount(_ mountPoint: String) async -> String? { await proxy({ p, done in p.unmount(mountPoint: mountPoint) { done($0) } }, fallback: "The Pier helper is not running.") }
 }
 

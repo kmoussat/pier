@@ -33,10 +33,10 @@ fi
 # Filesystem tools (GPL, built from source: see docs/THIRD_PARTY.md). Staged from $PIER_TOOLS_SRC if present.
 TP=ThirdParty/out
 if [ -d "$TP/bin" ]; then
-  for t in ntfs-3g ntfsfix fuse2fs e2fsck; do cp "$TP/bin/$t" "$APP/Contents/Helpers/$t" && echo "staged $t (universal)"; done
+  for t in ntfs-3g ntfsfix mkntfs fuse2fs e2fsck mke2fs; do cp "$TP/bin/$t" "$APP/Contents/Helpers/$t" && echo "staged $t (universal)"; done
   mkdir -p "$APP/Contents/Frameworks"; cp "$TP/lib/libntfs-3g.92.dylib" "$APP/Contents/Frameworks/"
   install_name_tool -id "@rpath/libntfs-3g.92.dylib" "$APP/Contents/Frameworks/libntfs-3g.92.dylib"
-  for t in ntfs-3g ntfsfix; do for old in $(otool -L "$APP/Contents/Helpers/$t" | awk '/libntfs-3g/{print $1}' | sort -u); do install_name_tool -change "$old" "@executable_path/../Frameworks/libntfs-3g.92.dylib" "$APP/Contents/Helpers/$t" || true; done; done
+  for t in ntfs-3g ntfsfix mkntfs; do for old in $(otool -L "$APP/Contents/Helpers/$t" | awk '/libntfs-3g/{print $1}' | sort -u); do install_name_tool -change "$old" "@executable_path/../Frameworks/libntfs-3g.92.dylib" "$APP/Contents/Helpers/$t" || true; done; done
 else echo "note: ThirdParty/out missing (run Scripts/build-deps.sh); filesystem tools not bundled"; fi
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>

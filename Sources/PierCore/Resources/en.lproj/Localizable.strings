@@ -51,3 +51,5 @@
 "action.otherDevice" = "Try another device to confirm it is not the Mac.";
 "action.backup" = "If the device holds important files, stop using it and copy them off on another computer.";
 "action.restart" = "Restart the Mac and plug the device in again.";
+"layer.behaviour" = "Device behaviour";
+"layer.behaviour.ok" = "It presents itself only as storage.";

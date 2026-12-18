@@ -57,11 +57,13 @@ public enum USBScanner {
             // Only interfaces that are direct children of this device belong to it (hubs list their attached devices below them).
             var ifaceClass: Int?, ifaceProto: Int?
             var classes: [String] = [], bsd: [String] = []
+            var allClasses: [Int] = []
             var childIt: io_iterator_t = 0
             if IORegistryEntryGetChildIterator(dev, kIOServicePlane, &childIt) == KERN_SUCCESS {
                 while case let child = IOIteratorNext(childIt), child != 0 {
                     defer { IOObjectRelease(child) }
                     guard className(child) == "IOUSBHostInterface", let ic = int(child, "bInterfaceClass") else { continue }
+                    allClasses.append(ic)
                     if ic == 8 || ifaceClass == nil { ifaceClass = ic; ifaceProto = int(child, "bInterfaceProtocol") }
                     guard ic == 8 else { continue }
                     let sub = descendants(of: child)
@@ -86,7 +88,7 @@ public enum USBScanner {
                 requestedPowerMA: int(dev, "UsbPowerSinkAllocation"),
                 behindHubs: parentNames(of: dev),
                 interfaceClass: ifaceClass, interfaceProtocol: ifaceProto,
-                driverClasses: Array(Set(classes)).sorted(), bsdNames: bsd.sorted(), mountPoints: mountPoints))
+                driverClasses: Array(Set(classes)).sorted(), bsdNames: bsd.sorted(), mountPoints: mountPoints, allInterfaceClasses: allClasses))
         }
         IOObjectRelease(it)
         return result
