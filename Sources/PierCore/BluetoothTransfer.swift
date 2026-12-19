@@ -3,6 +3,12 @@ import IOBluetooth
 
 /// Pairing with a classic Bluetooth device through IOBluetoothDevicePair. The numeric comparison code is handed to `onConfirm`, which must
 /// answer only after the user has compared it with the code on the other device. Nothing is confirmed automatically.
+public func btTrace(_ m: String) {   // small file trace for pairing problems (no secrets: no codes, no addresses)
+    let url = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/Pier-bluetooth.log")
+    let line = "\(Date()) \(m)\n"
+    if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() } else { try? line.write(to: url, atomically: true, encoding: .utf8) }
+}
+
 public final class BluetoothPairing: NSObject, IOBluetoothDevicePairDelegate, @unchecked Sendable {
     public var onConfirm: (Int) -> Bool = { _ in false }
     public var onFinished: (String?) -> Void = { _ in }       // nil = success, else a readable error
@@ -17,21 +23,23 @@ public final class BluetoothPairing: NSObject, IOBluetoothDevicePairDelegate, @u
     }
     public func stop() { pair?.stop(); pair = nil }
 
-    public func devicePairingStarted(_ sender: Any!) { NSLog("Pier: pairing started"); onProgress("Pairing started.") }
+    public func devicePairingStarted(_ sender: Any!) { btTrace("pairing started"); onProgress("Pairing started.") }
     public func devicePairingConnecting(_ sender: Any!) { onProgress("Connecting...") }
     public func devicePairingUserConfirmationRequest(_ sender: Any!, numericValue: BluetoothNumericValue) {
-        NSLog("Pier: pairing confirmation requested (main thread: %d)", Thread.isMainThread ? 1 : 0)
         // The dialog must run on the main thread; answer afterwards. Nothing is confirmed unless the user says so.
+        btTrace("confirmation requested, main thread \(Thread.isMainThread)")
         let ask = { [weak self] in
             let ok = self?.onConfirm(Int(numericValue)) ?? false
-            NSLog("Pier: user answered %d", ok ? 1 : 0)
-            (sender as? IOBluetoothDevicePair)?.replyUserConfirmation(ok)
+            btTrace("user answered \(ok); sender is pair: \(sender is IOBluetoothDevicePair); own pair present: \(self?.pair != nil)")
+            // Reply on the pair object we started, not on whatever the callback passed as sender.
+            (self?.pair ?? (sender as? IOBluetoothDevicePair))?.replyUserConfirmation(ok)
+            btTrace("reply sent")
         }
         if Thread.isMainThread { ask() } else { DispatchQueue.main.async(execute: ask) }
     }
     public func devicePairingPINCodeRequest(_ sender: Any!) { onProgress("This device asks for a PIN code, which Pier does not support yet. Use System Settings > Bluetooth.") }
     public func devicePairingFinished(_ sender: Any!, error: IOReturn) {
-        NSLog("Pier: pairing finished, error %x", error)
+        btTrace("pairing finished, error \(String(error, radix: 16))")
         onFinished(error == kIOReturnSuccess ? nil : "Pairing did not finish (code \(String(error, radix: 16))). The phone and the Mac only wait about 30 seconds for the confirmation, and the phone may also have refused it. Put the phone back in pairing mode and try again, answering quickly.")
     }
 }
@@ -59,6 +67,7 @@ public final class BluetoothOPP: NSObject, IOBluetoothRFCOMMChannelDelegate, @un
         guard dev.isPaired() else { completion("The phone is not paired with this Mac. Pair it first."); return }
         data = d; name = file.lastPathComponent; offset = 0; device = dev; self.completion = completion; phase = .sdp
         status("Looking up the phone's file-receiving service...")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 40) { [weak self] in if let self, self.phase != .done, self.phase != .putting, self.phase != .disconnecting { self.finish("The phone did not answer in time. Keep it unlocked with Bluetooth on, disconnect and reconnect it, then try again.") } }
         let r = dev.performSDPQuery(self)
         if r != kIOReturnSuccess { finish("Could not query the phone (code \(String(r, radix: 16))). Is Bluetooth on, and is the phone nearby?") }
     }

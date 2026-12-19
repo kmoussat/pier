@@ -16,6 +16,13 @@ import PierCore
 
     /// Pairing: the numeric code shown here must match the one on the phone; Pier asks you and never confirms by itself.
     func pair(_ d: BTDevice) {
+        // Programmatic pairing (IOBluetoothDevicePair) did not reliably deliver the Mac's confirmation to the system in tests; the phone-started
+        // pairing with macOS's own dialog worked. Default to guidance; the programmatic path stays available in developer mode.
+        if !UserDefaults.standard.bool(forKey: "developerMode") {
+            activity = "Pairing works best when the phone starts it. On \(d.name), keep Bluetooth settings open (Pair new device) and tap this Mac's name. macOS then shows a pairing request: check that the number matches the phone, then confirm on both within 30 seconds."
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!)   // opening it also makes the Mac discoverable
+            return
+        }
         guard let a = d.address else { return }
         let p = BluetoothPairing(); pairing = p; activity = "Pairing with \(d.name)... watch the phone for a pairing request."
         p.onProgress = { [weak self] m in Task { @MainActor in self?.activity = m } }
