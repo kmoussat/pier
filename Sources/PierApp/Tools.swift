@@ -10,7 +10,7 @@ import PierCore
     @Published var outputTitle = ""
     @Published var output = ""
     @Published var showOutput = false
-    @Published var explorerReport: VMReadReport?
+    @Published var explorerReport: VMReadReport? { didSet { if let old = oldValue?.imagePath, old != explorerReport?.imagePath { try? FileManager.default.removeItem(atPath: old) } } }
     @Published var showFormat = false
     @Published var showVault = false
     @Published var showPair = false
@@ -94,7 +94,7 @@ import PierCore
         guard let whole = dx.device.bsdNames.compactMap({ SafeEject.wholeDisk(of: $0) }).first else { status = "No disk to read."; return }
         running = true; status = "Copying \(dx.device.name) read-only, then scanning it in the mini-VM (can take a few minutes)..."
         Task {
-            let r = await VMRead.read(wholeDisk: whole, deviceName: dx.device.name)
+            let r = await VMRead.read(wholeDisk: whole, deviceName: dx.device.name, keepImage: true)
             running = false; status = ""
             switch r { case .success(let rep): show("Read through the mini-VM", rep.text, report: rep); case .failure(let e): show("Read through the mini-VM", e.localizedDescription) }
         }
@@ -167,7 +167,7 @@ struct FormatSheet: View {
                     Task { let r = await HelperClient.shared.format(wholeDisk: whole, target: m.target, label: m.label); m.busy = false; m.log = (r.log ?? "") + (r.error.map { "\n" + $0 } ?? "") }
                 }.disabled(m.confirm != "ERASE" || m.busy || whole == nil).keyboardShortcut(.defaultAction)
             }
-        }.padding(22).frame(width: 640)
+        }.padding(22).frame(width: 640).onDisappear { tools.explorerReport = nil }
     }
 }
 
@@ -200,10 +200,10 @@ struct OutputSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(tools.outputTitle).font(.title2.bold())
-            ScrollView { Text(tools.output).font(.system(.body, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }.frame(minHeight: 160, maxHeight: tools.explorerReport == nil ? 360 : 200)
-            if let r = tools.explorerReport { Text("Files in the mini-VM").font(.headline); VMExplorerView(report: r).frame(height: 300) }
-            HStack { Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(tools.output, forType: .string) }; Spacer(); Button("Close") { tools.showOutput = false }.keyboardShortcut(.defaultAction) }
-        }.padding(22).frame(width: 520)
+            if let r = tools.explorerReport { Text("Files on the drive, seen through the mini-VM").font(.headline); VMExplorerView(report: r, imagePath: r.imagePath).frame(height: 320) }
+            ScrollView { Text(tools.output).font(.system(.body, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }.frame(minHeight: 160, maxHeight: tools.explorerReport == nil ? 360 : 150)
+            HStack { Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(tools.output, forType: .string) }; Spacer(); Button("Close") { tools.showOutput = false; tools.explorerReport = nil }.keyboardShortcut(.defaultAction) }
+        }.padding(22).frame(width: 680).onDisappear { tools.explorerReport = nil }
     }
 }
 
@@ -227,8 +227,12 @@ struct ToolsCard: View {
                     Button { tools.showFormat = true } label: { Label("Format...", systemImage: "externaldrive.badge.minus") }.disabled(tools.running || blocked || dx.device.bsdNames.isEmpty)
                     Button { if let p = dx.device.bsdNames.first(where: { DiskSafety.isPartition($0) }) { tools.repair(dx, partition: p, kind: FSDetect.kind(of: p)) } } label: { Label("Check and repair...", systemImage: "cross.case") }.disabled(tools.running || blocked || !dx.device.bsdNames.contains(where: { DiskSafety.isPartition($0) }))
                     Button { tools.rescue(dx) } label: { Label("Rescue copy (image)...", systemImage: "lifepreserver") }.disabled(tools.running || blocked || dx.device.bsdNames.isEmpty)
-                    Button { tools.readInMiniVM(dx) } label: { Label("Read through mini-VM (safe)", systemImage: "shield.lefthalf.filled") }.disabled(tools.running || blocked || dx.device.bsdNames.isEmpty)
+                    Button { tools.readInMiniVM(dx) } label: { Label("Open through mini-VM", systemImage: "shield.lefthalf.filled") }.disabled(tools.running || blocked || dx.device.bsdNames.isEmpty)
                     Button { tools.exportReport(dx) } label: { Label("Export IT report...", systemImage: "square.and.arrow.up") }
+                }
+                if blocked || dx.device.bsdNames.isEmpty {
+                    Label(blocked ? "Open through mini-VM is off: a policy on this Mac blocks this device, and Pier never reads a blocked device, with or without a VM." : "Open through mini-VM is off: macOS did not create a disk for this device, so there is nothing for Pier to copy into the VM. Run the deep check to see whether the device or the Mac is at fault.", systemImage: "info.circle")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 if let p = tools.progress { ProgressView(value: p) }
                 if !tools.status.isEmpty { Text(tools.status).font(.callout).foregroundStyle(.secondary) }

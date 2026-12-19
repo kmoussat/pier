@@ -7,6 +7,9 @@ modprobe virtio_pci 2>/dev/null; modprobe virtio_blk 2>/dev/null; modprobe vfat 
 i=0; while [ ! -b /dev/vda ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
 [ -b /dev/vda ] || { echo "PIER-VM-ERROR: no disk"; ls /dev | tr "\n" " "; cat /proc/partitions; dmesg | tail -15; poweroff -f; }
 mkdir -p /db /work /tmp; chmod 1777 /tmp
+if [ -f /request/list ]; then   # copy-out mode: the host appended a request listing the files to extract
+  echo "PIER-OUT-BEGIN"; /opt/pier/extract.sh /dev/vda /request/list; echo "PIER-OUT-DONE"; sync; sleep 1; poweroff -f
+fi
 [ -b /dev/vdb ] && mount -t vfat -o ro /dev/vdb /db 2>/work/mount.err
 echo "PIER-VM-DEBUG: $(cat /work/mount.err 2>/dev/null) vdb=$([ -b /dev/vdb ] && echo yes || echo no) fs=$(tr "\n" " " </proc/filesystems | cut -c1-120)"
 echo "PIER-VM-REPORT-BEGIN"

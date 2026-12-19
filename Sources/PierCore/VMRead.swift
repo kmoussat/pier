@@ -29,6 +29,7 @@ public struct VMEntry: Sendable, Hashable, Identifiable {
 
 public struct VMReadReport: Sendable {
     public var entries: [VMEntry] = []
+    public var imagePath: String?     // set when the temporary image was kept for copy-out; the caller must delete it
     public var truncated = false
     public var sha256: String, filesystem: String
     public var bytes: Int64, files: Int
@@ -154,13 +155,26 @@ public enum VMRead {
         return dir + "/\(safe.isEmpty ? "device" : safe)-\(Int(Date().timeIntervalSince1970)).img"
     }
 
+    /// Removes temporary drive images left behind (for example after a crash while a copy-out sheet was open).
+    public static func cleanOldImages(olderThan seconds: TimeInterval = 3600) {
+        let dir = NSHomeDirectory() + "/Library/Caches/Pier/vmread"
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir) else { return }
+        for n in names where n.hasSuffix(".img") {
+            let p = dir + "/" + n
+            if let d = (try? FileManager.default.attributesOfItem(atPath: p))?[.modificationDate] as? Date, Date().timeIntervalSince(d) > seconds { try? FileManager.default.removeItem(atPath: p) }
+        }
+    }
+
     /// Full flow for a connected drive: read-only image through the helper, scan in the mini-VM, delete the image.
-    public static func read(wholeDisk: String, deviceName: String) async -> Result<VMReadReport, Failure> {
+    public static func read(wholeDisk: String, deviceName: String, keepImage: Bool = false) async -> Result<VMReadReport, Failure> {
         if dockerPath() == nil && embedded() == nil { return .failure(.noDocker) }
         let img = temporaryImagePath(name: deviceName)
-        defer { try? FileManager.default.removeItem(atPath: img) }
+        var keep = false
+        defer { if !(keepImage && keep) { try? FileManager.default.removeItem(atPath: img) } }
         let r = await HelperClient.shared.rescue(source: wholeDisk, destination: img)
         if let e = r.error { return .failure(.imaging(e)) }
-        return await Task.detached { scan(image: img) }.value
+        let result = await Task.detached { scan(image: img) }.value
+        if keepImage, case .success(var rep) = result { rep.imagePath = img; keep = true; return .success(rep) }
+        return result
     }
 }

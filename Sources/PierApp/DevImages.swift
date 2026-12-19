@@ -79,7 +79,7 @@ struct DevImageView: View {
                 if dev.busy { ProgressView().controlSize(.small) }
             }
             if let o = dev.output[path] { ScrollView { Text(o).font(.system(.callout, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: dev.reports[path] == nil ? .infinity : 130).padding(10).background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.12))) }
-            if let r = dev.reports[path] { Text("Files in the mini-VM").font(.headline); VMExplorerView(report: r).frame(minHeight: 230) }
+            if let r = dev.reports[path] { Text("Files in the mini-VM").font(.headline); VMExplorerView(report: r, imagePath: path).frame(minHeight: 230) }
             Spacer()
         }.padding(24)
     }

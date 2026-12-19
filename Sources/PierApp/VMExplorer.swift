@@ -6,7 +6,9 @@ import PierCore
     @Published var folder = ""            // "" = drive root, otherwise "a/b"
     @Published var filter = ""
     @Published var onlyFlagged = false
-    @Published var selected: String?
+    @Published var selected: Set<String> = []
+    @Published var message = ""
+    @Published var copying = false
 
     struct Row: Identifiable { var id: String; var name: String; var isFolder: Bool; var size: Int64; var count: Int; var flags: [VMEntry.Flag] }
 
@@ -38,6 +40,7 @@ import PierCore
 /// Read-only explorer for the files the mini-VM found on a drive or image. Nothing here touches the real drive: it only shows the listing the guest produced.
 struct VMExplorerView: View {
     let report: VMReadReport
+    var imagePath: String? = nil      // raw image the VM can read again to extract files; nil disables copy-out
     @StateObject private var nav = VMExplorerNav()
 
     private func color(_ f: VMEntry.Flag) -> Color { switch f { case .malware: .red; case .autorun, .disguised: .orange; case .program, .script: .yellow; case .archive: .gray } }
@@ -71,17 +74,68 @@ struct VMExplorerView: View {
                                 Text(r.isFolder ? "\(r.count) file\(r.count == 1 ? "" : "s")  \(ByteCountFormatter.string(fromByteCount: r.size, countStyle: .file))" : ByteCountFormatter.string(fromByteCount: r.size, countStyle: .file)).font(.caption).foregroundStyle(.secondary)
                             }
                             .padding(.vertical, 4).padding(.horizontal, 6)
-                            .background(nav.selected == r.id ? Color.accentColor.opacity(0.25) : Color.clear)
+                            .background(nav.selected.contains(r.id) ? Color.accentColor.opacity(0.25) : Color.clear)
                             .contentShape(Rectangle())
-                            .onTapGesture(count: 2) { if r.isFolder { nav.folder = r.id; nav.selected = nil } }
-                            .simultaneousGesture(TapGesture().onEnded { nav.selected = r.id })
+                            .onTapGesture(count: 2) { if r.isFolder { nav.folder = r.id; nav.selected = [] } }
+                            .simultaneousGesture(TapGesture().onEnded {
+                                if NSEvent.modifierFlags.contains(.command) { if nav.selected.contains(r.id) { nav.selected.remove(r.id) } else { nav.selected.insert(r.id) } } else { nav.selected = [r.id] }
+                            })
                             Divider()
                         }
                         if rows.isEmpty { Text("Nothing matches.").foregroundStyle(.secondary).padding(8) }
                     }
                 }
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.08)))
+                HStack {
+                    Button { nav.selected = Set(rows.map { $0.id }) } label: { Text("Select all here") }.font(.caption)
+                    Button { copyOut() } label: { Label("Copy out selected (\(nav.selected.count))...", systemImage: "square.and.arrow.up") }
+                        .disabled(nav.selected.isEmpty || imagePath == nil || nav.copying).help(imagePath == nil ? "Copy-out needs the drive image, which is no longer available. Run the scan again." : "Copy the selected files out of the VM into a folder on this Mac")
+                    if nav.copying { ProgressView().controlSize(.small) }
+                    if !nav.message.isEmpty { Text(nav.message).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                }
                 Text("\(report.entries.count) file(s) listed\(report.truncated ? " (list capped; more files exist)" : ""). Read-only view of what the mini-VM extracted; nothing has been opened or run. Flags come from file names and signature matches.").font(.caption).foregroundStyle(.tertiary)
+            }
+        }
+    }
+}
+
+
+extension VMExplorerView {
+    /// Expands the selection to files, warns about flagged ones (malware-flagged files are never copied), asks for a destination and copies through the VM.
+    @MainActor func copyOut() {
+        guard let image = imagePath else { return }
+        var picked: [VMEntry] = []
+        for sel in nav.selected {
+            if let e = report.entries.first(where: { $0.path == sel }) { picked.append(e) }
+            else { picked += report.entries.filter { $0.path.hasPrefix(sel + "/") } }   // a folder row
+        }
+        picked = Array(Set(picked)).sorted { $0.path < $1.path }
+        let malware = picked.filter { $0.flags.contains(.malware) }
+        picked.removeAll { $0.flags.contains(.malware) }
+        let risky = picked.filter { !$0.flags.isEmpty }
+        guard !picked.isEmpty else { nav.message = malware.isEmpty ? "Nothing selected." : "The selected files matched malware signatures and are never copied out."; return }
+        if !risky.isEmpty {
+            let a = NSAlert(); a.messageText = "Some selected files are flagged"
+            a.informativeText = "\(risky.count) file(s) look suspicious (autorun, disguised names, programs or scripts):\n" + risky.prefix(6).map { "- " + $0.path }.joined(separator: "\n") + (malware.isEmpty ? "" : "\n\n\(malware.count) file(s) matching malware signatures are excluded.") + "\n\nCopied files are marked as downloaded from the internet, and Pier never opens them. Copy anyway?"
+            a.addButton(withTitle: "Do not copy"); a.addButton(withTitle: "Copy anyway")
+            if a.runModal() != .alertSecondButtonReturn { return }
+        }
+        let panel = NSOpenPanel(); panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.canCreateDirectories = true; panel.prompt = "Copy here"
+        panel.message = "Choose the folder that will receive \(picked.count) file(s) (folders are kept, existing files are never overwritten)"
+        var chosen: URL?
+        if let i = CommandLine.arguments.firstIndex(of: "--copyout-dest"), i + 1 < CommandLine.arguments.count { chosen = URL(fileURLWithPath: CommandLine.arguments[i + 1]) }   // test hook: skips the folder panel
+        else if panel.runModal() == .OK { chosen = panel.url }
+        guard let dest = chosen else { return }
+        let total = picked.reduce(Int64(0)) { $0 + $1.size }, paths = picked.map { $0.path }, nav = self.nav
+        nav.copying = true; nav.message = "Copying \(picked.count) file(s) through the mini-VM..."
+        Task.detached {
+            let r = VMRead.copyOut(image: image, paths: paths, destination: dest, expectedBytes: total)
+            await MainActor.run {
+                nav.copying = false
+                switch r {
+                case .success(let c): nav.message = "Copied \(c.written.count) file(s) (\(ByteCountFormatter.string(fromByteCount: c.bytes, countStyle: .file)))" + (c.skipped.isEmpty ? "." : "; skipped \(c.skipped.count): " + c.skipped.prefix(2).joined(separator: ", ")) + (malware.isEmpty ? "" : "; \(malware.count) malware-flagged excluded.")
+                case .failure(let e): nav.message = e.localizedDescription
+                }
             }
         }
     }

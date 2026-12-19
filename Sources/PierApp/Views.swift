@@ -208,7 +208,7 @@ struct ContentView: View {
         .sheet(isPresented: $android.showPair) { ConnectSheet(android: android) }
         .navigationTitle(developerMode ? "Pier - Developer Mode" : "Pier")
         .frame(minWidth: 820, minHeight: 520)
-        .onAppear { model.start(); android.start(); bt.refreshRadio()
+        .onAppear { VMRead.cleanOldImages(); model.start(); android.start(); bt.refreshRadio()
             if let i = CommandLine.arguments.firstIndex(of: "--dev-image"), i + 1 < CommandLine.arguments.count { dev.images.append(CommandLine.arguments[i + 1]); let sel = "image:" + CommandLine.arguments[i + 1]; Task { try? await Task.sleep(nanoseconds: 1_500_000_000); model.selection = sel } }
             if CommandLine.arguments.contains("--open-connect") { android.showPair = true }
             if CommandLine.arguments.contains("--select-bluetooth") { Task { try? await Task.sleep(nanoseconds: 1_500_000_000); model.selection = "bluetooth" } }

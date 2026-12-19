@@ -104,7 +104,16 @@ case "bluetooth":
     exit(0)
 case "vmread":
     // pier vmread IMAGE   (scan a disk image in the locked-down mini-VM; the app does the same for a connected drive via the helper)
-    guard args.count > 1 else { print("usage: pier vmread IMAGE_FILE"); exit(2) }
+    guard args.count > 1 else { print("usage: pier vmread IMAGE_FILE [--copy-out DEST_DIR PATH...]"); exit(2) }
+    if let i = args.firstIndex(of: "--copy-out"), i + 2 < args.count {
+        let dest = URL(fileURLWithPath: args[i + 1]); let paths = Array(args[(i + 2)...])
+        try? FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        switch VMRead.copyOut(image: args[1], paths: paths, destination: dest) {
+        case .success(let r): r.written.forEach { print("copied \($0)") }; r.skipped.forEach { print("skipped \($0)") }; print("\(r.written.count) file(s), \(r.bytes) bytes")
+        case .failure(let e): print("error: \(e.localizedDescription)"); exit(1)
+        }
+        exit(0)
+    }
     switch VMRead.scan(image: args[1]) { case .success(let r): print(r.text); case .failure(let e): print("error: \(e.localizedDescription)"); exit(1) }
     exit(0)
 case "history":
