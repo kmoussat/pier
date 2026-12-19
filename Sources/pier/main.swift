@@ -85,6 +85,13 @@ case "network":
         for d in list { print("\(d.ip)\t\(d.kind.label)\t(\(d.confidence.rawValue))\t\(d.displayName)\t\(d.vendor ?? "-")\(d.randomizedMAC ? " [private MAC]" : "")\(d.adbConnectPort.map { " [adb connect :\($0)]" } ?? "")\(d.adbPairingPort.map { " [adb pairing :\($0)]" } ?? "")") }
         print("\(list.count) device(s)"); sema.signal() }
     sema.wait(); exit(0)
+case "bluetooth":
+    // pier bluetooth [paired|scan [SECONDS]]   (scan needs the Bluetooth privacy permission for the app that runs it)
+    let sub = args.count > 1 ? args[1] : "paired"
+    print("Bluetooth radio: \(BluetoothScanner.radioState())")
+    func show(_ l: [BTDevice]) { for d in l { print("\(d.paired ? "paired" : "nearby")\t\(d.transport)\t\(d.kind.label)\t(\(d.confidence.rawValue))\t\(d.name)\t\(d.company ?? "-")\t\(d.rssi.map { "\($0) dBm" } ?? "-")\(d.connected ? "\tconnected" : "")"); if let n = BluetoothClassifier.securityNote(for: d) { print("   note: \(n)") } }; print("\(l.count) device(s)") }
+    if sub == "scan" { let sc = BluetoothLiveScan(); sc.log = { print($0) }; show(sc.scan(seconds: Double(args.count > 2 ? args[2] : "10") ?? 10)) } else { show(BluetoothScanner.paired()) }
+    exit(0)
 case "history":
     for e in DeviceHistory.shared.all() { print("\(e.trusted ? "trusted" : "seen   ")  \(e.name)  first \(e.firstSeen)  \(e.times)x") }; exit(0)
 case "events":

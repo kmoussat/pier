@@ -1,6 +1,6 @@
 # Bluetooth in Pier: plan (2026-12-19)
 
-Status: plan only. Facts marked V were checked on this Mac (macOS 26, Apple Silicon); D = from Apple documentation or general knowledge, to be verified before building.
+Status: prototype built 2026-12-19 (paired list, live scan, classifier, security notes; OPP send not built). Original plan follows. Facts marked V were checked on this Mac (macOS 26, Apple Silicon); D = from Apple documentation or general knowledge, to be verified before building.
 
 ## What macOS gives us
 - V: Chipset BCM_4387; supported services include HFP, A2DP, AVRCP, HID, GATT, SerialPort, LE Audio. The adapter was **off** during the check, so any live test needs Ken to switch it on.
@@ -33,3 +33,9 @@ Status: plan only. Facts marked V were checked on this Mac (macOS 26, Apple Sili
 
 ## First prototype (when Ken switches Bluetooth on)
 `pier bluetooth` CLI: list paired devices and scan for 10 seconds with classification, then a minimal OPP send of a text file to the Pixel to learn whether the API works on this OS.
+
+## Prototype results (2026-12-19, Ken switched Bluetooth on)
+- `pier bluetooth [paired|scan [SECONDS]]` works: paired classic devices (class of device decoded: mouse, headsets), and a 10 s LE plus classic scan. The scan found a handful of nearby LE devices; most advertise no name and no manufacturer data, so they stay "Unknown, low confidence" (expected with rotating addresses).
+- The LE scan ran from the terminal host without a permission crash; the packaged app still needs `NSBluetoothAlwaysUsageDescription` in Info.plist (not added yet).
+- Classifier (class of device, GATT appearance, SIG company ids, name hints) and the security note for unpaired or stale input devices are unit-tested (41 tests pass).
+- OPP send: `IOBluetoothOBEXSession` is present and not deprecated in the macOS 26 SDK, but a send needs the phone paired with the Mac first (Ken's action, changes both devices) and an OBEX delegate implementation. Not built; untested.
