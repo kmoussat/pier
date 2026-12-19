@@ -65,6 +65,10 @@ public final class BluetoothOPP: NSObject, IOBluetoothRFCOMMChannelDelegate, @un
         guard let d = try? Data(contentsOf: file) else { completion("Could not read the file."); return }
         guard let dev = IOBluetoothDevice(addressString: address) else { completion("Unknown device address."); return }
         guard dev.isPaired() else { completion("The phone is not paired with this Mac. Pair it first."); return }
+        // A device that macOS still lists as connected may have no live link (the phone showed no ACL); start from a fresh link.
+        if dev.isConnected() { _ = dev.closeConnection(); Thread.sleep(forTimeInterval: 0.6) }
+        let oc = dev.openConnection()
+        if oc != kIOReturnSuccess { completion("Could not reach the phone over Bluetooth (code \(String(oc, radix: 16))). Is it nearby, unlocked, with Bluetooth on?"); return }
         data = d; name = file.lastPathComponent; offset = 0; device = dev; self.completion = completion; phase = .sdp
         status("Looking up the phone's file-receiving service...")
         DispatchQueue.main.asyncAfter(deadline: .now() + 40) { [weak self] in if let self, self.phase != .done, self.phase != .putting, self.phase != .disconnecting { self.finish("The phone did not answer in time. Keep it unlocked with Bluetooth on, disconnect and reconnect it, then try again.") } }
@@ -108,7 +112,7 @@ public final class BluetoothOPP: NSObject, IOBluetoothRFCOMMChannelDelegate, @un
         case .connecting:
             guard code == 0xA0 else { finish("The phone refused the file transfer (response \(String(code, radix: 16)))."); return }
             if pkt.count >= 7 { maxPacket = min(0x2000, Int(pkt[5]) << 8 | Int(pkt[6])) }
-            phase = .putting; status("Waiting for the phone to accept the file...")
+            phase = .putting; status("Waiting for the phone to accept the file: pull down its notifications and tap Accept within about 30 seconds...")
             sendChunk(first: true)
         case .putting:
             if code == 0x90 { sendChunk(first: false) }                  // Continue
