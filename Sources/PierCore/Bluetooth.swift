@@ -150,14 +150,27 @@ public final class BluetoothLiveScan: NSObject, CBCentralManagerDelegate, IOBlue
     public private(set) var stateNote = "not started"
     public var log: (String) -> Void = { _ in }
 
+    /// Blocking helper for the command line: spins the main run loop for `seconds`.
     public func scan(seconds: Double) -> [BTDevice] {
+        start(classicSeconds: Int(seconds))
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds + 1))
+        stop()
+        return snapshot()
+    }
+
+    /// Non-blocking start for the app (delegates run on the main queue; the caller keeps the run loop alive).
+    public func start(classicSeconds: Int = 10) {
         central = CBCentralManager(delegate: self, queue: .main)
         inquiry = IOBluetoothDeviceInquiry(delegate: self)
-        inquiry?.inquiryLength = UInt8(max(1, min(48, Int(seconds))))
+        inquiry?.inquiryLength = UInt8(max(1, min(48, classicSeconds)))
         inquiry?.updateNewDeviceNames = true
         _ = inquiry?.start()
-        RunLoop.main.run(until: Date().addingTimeInterval(seconds + 1))
-        central?.stopScan(); inquiry?.stop()
+    }
+
+    public func stop() { central?.stopScan(); inquiry?.stop() }
+
+    /// Devices seen so far plus the ones already paired with this Mac, strongest signal first.
+    public func snapshot() -> [BTDevice] {
         let pairedNow = BluetoothScanner.paired()
         var out = Array(le.values) + Array(classic.values)
         for p in pairedNow where !out.contains(where: { $0.address == p.address && p.address != nil }) { out.append(p) }

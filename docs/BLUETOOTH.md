@@ -39,3 +39,9 @@ Status: prototype built 2026-12-19 (paired list, live scan, classifier, security
 - The LE scan ran from the terminal host without a permission crash; the packaged app still needs `NSBluetoothAlwaysUsageDescription` in Info.plist (not added yet).
 - Classifier (class of device, GATT appearance, SIG company ids, name hints) and the security note for unpaired or stale input devices are unit-tested (41 tests pass).
 - OPP send: `IOBluetoothOBEXSession` is present and not deprecated in the macOS 26 SDK, but a send needs the phone paired with the Mac first (Ken's action, changes both devices) and an OBEX delegate implementation. Not built; untested.
+
+## App section built (2026-12-19)
+- Sidebar section "Bluetooth" with one entry, "Nearby devices" (paired count, or "Bluetooth is off"). Detail view: radio state, "Scan for nearby devices" (10 s, live-updating list, Low Energy plus classic inquiry), "Bluetooth settings" shortcut, "Show unnamed devices" toggle (off by default so rotating-address noise stays hidden), one row per device with icon, type, paired/nearby/connected state, transport, company, signal strength, confidence, evidence line and the security note (unpaired keyboard/mouse, stale paired input device).
+- The radio check (system_profiler) runs off the main thread; the scan no longer blocks the UI (`BluetoothLiveScan.start/stop/snapshot`; the CLI keeps the blocking `scan`).
+- Tested in the GUI on this Mac: radio on, scan found 5 nearby and 3 paired devices, no permission prompt appeared (the host app already had Bluetooth access). Launch flag: `--select-bluetooth`.
+- Not built: pair/connect/forget buttons, send file (OPP), diagnostics "why will it not connect". A first-run permission denial shows a message pointing to System Settings > Privacy & Security > Bluetooth, but that path is untested.
