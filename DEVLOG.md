@@ -42,3 +42,4 @@ Record every step: what, command, result, how to undo. No secrets.
 - 2026-12-19 22:45: BluetoothPairing + BluetoothOPP built (compile-tested; refusal path for unpaired verified); waiting for Ken to put the Pixel in pairing mode.
 - 2026-12-19 21:50: Pixel paired via Pier (code compared by Ken); OPP send of 44-byte file OK, verified over ADB, file removed. Pixel now paired+connected on this Mac (undo: Forget in System Settings > Bluetooth and on the phone).
 - 2026-12-19 22:05: Disconnect and Forget built (Forget uses undocumented IOBluetoothDevice remove, guarded). Disconnect verified via open/close; Forget untested pending Ken OK to unpair the Pixel and re-pair.
+- 2026-12-19 22:20: Forget TESTED in GUI on the Pixel: Mac pairing removed (paired list back to 3, system_profiler shows none). Phone keeps its entry. UX suggestions written to docs/UX_SUGGESTIONS.md.
