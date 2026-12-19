@@ -27,3 +27,13 @@ import Testing
         #expect(BluetoothClassifier.securityNote(for: dev(.headphones, paired: false)) == nil)
     }
 }
+
+@Suite struct VMReadTests {
+    @Test func parsesGuestReport() {
+        let r = VMRead.parse(["sha256": "ab", "bytes": 100, "filesystem": "ntfs", "files": 3, "officialSignatures": true,
+                              "findings": ["autorunInf": 1, "doubleExtension": 0, "executables": 2, "scripts": 0, "archives": 0, "malwareSignatures": 0], "malware": []])
+        #expect(r.filesystem == "ntfs"); #expect(r.autorun == 1)
+        #expect(r.verdict.contains("Suspicious"))
+        let clean = VMRead.parse(["findings": [:]]); #expect(clean.verdict == "Nothing suspicious found.")
+    }
+}

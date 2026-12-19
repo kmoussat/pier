@@ -34,3 +34,10 @@ Safety rules for any write path: policy-blocked devices are never attached; dirt
 - Result (JSON report): filesystem detected from raw bytes as fat32; 7 files; autorun.inf 1, double extension 1, executable 1, script 1, signature hit 1; sha256 recorded.
 - Lesson: bind-mounting a host folder from Documents makes Docker Desktop trigger a macOS privacy prompt ("Docker would like to access files in your Documents folder") that blocks the container until answered. The stdin design avoids sharing any folder, which is also better for the security model. For large images use `docker cp` into a tmpfs-backed volume or virtio-fs with a dedicated read-only export.
 - Not done yet: the official ClamAV signature database (needs a controlled update channel), mounting for Linux-only filesystems (XFS/Btrfs), report UI in the app, stage and live-write modes, USB descriptor screening.
+
+## Read USB through the mini-VM: built (2026-12-19)
+- App: device page, Tools card, "Read through mini-VM (safe)". Flow: the privileged helper copies the drive read-only into a temporary image under ~/Library/Caches/Pier/vmread (it refuses internal disks and policy-blocked devices, as for every helper call); the image is streamed into the Docker guest (no network, read-only root, no capabilities, no shared folders); 7-Zip reads the filesystem in user space; ClamAV scans the files; the image is deleted afterwards. The result is a plain-language verdict plus counts and the image SHA-256.
+- Command line for images: `pier vmread IMAGE`. Core: `Sources/PierCore/VMRead.swift`. The scripts ship inside Pier.app (Resources/Scripts, Resources/Quarantine).
+- Tested: the 32 MB FAT32 test image (7 files, autorun, disguised name, test signature matched, official ClamAV database loaded). Not tested: a real USB drive through the helper (no unblocked drive available; the helper refuses the policy-blocked ones), large drives (the whole device is copied, so it needs free disk space about the size of the drive).
+- Needs Docker Desktop; the app says so if it is missing.
+- Not a bypass: a drive blocked by a device-control policy is refused before anything is read.

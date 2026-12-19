@@ -89,6 +89,16 @@ import PierCore
         }
     }
 
+    func readInMiniVM(_ dx: Diagnosis) {
+        guard let whole = dx.device.bsdNames.compactMap({ SafeEject.wholeDisk(of: $0) }).first else { status = "No disk to read."; return }
+        running = true; status = "Copying \(dx.device.name) read-only, then scanning it in the mini-VM (can take a few minutes)..."
+        Task {
+            let r = await VMRead.read(wholeDisk: whole, deviceName: dx.device.name)
+            running = false; status = ""
+            switch r { case .success(let rep): show("Read through the mini-VM", rep.text); case .failure(let e): show("Read through the mini-VM", e.localizedDescription) }
+        }
+    }
+
     func repair(_ dx: Diagnosis, partition: String, kind: FSKind?) {
         let fs = kind?.rawValue ?? "diskutil"
         let a = NSAlert(); a.messageText = "Check and repair \(partition)?"; a.informativeText = "Pier will run the filesystem checker. It can change data structures on the drive. If the drive holds the only copy of important files, make an image first (Rescue copy)."
@@ -215,6 +225,7 @@ struct ToolsCard: View {
                     Button { tools.showFormat = true } label: { Label("Format...", systemImage: "externaldrive.badge.minus") }.disabled(tools.running || blocked || dx.device.bsdNames.isEmpty)
                     Button { if let p = dx.device.bsdNames.first(where: { DiskSafety.isPartition($0) }) { tools.repair(dx, partition: p, kind: FSDetect.kind(of: p)) } } label: { Label("Check and repair...", systemImage: "cross.case") }.disabled(tools.running || blocked || !dx.device.bsdNames.contains(where: { DiskSafety.isPartition($0) }))
                     Button { tools.rescue(dx) } label: { Label("Rescue copy (image)...", systemImage: "lifepreserver") }.disabled(tools.running || blocked || dx.device.bsdNames.isEmpty)
+                    Button { tools.readInMiniVM(dx) } label: { Label("Read through mini-VM (safe)", systemImage: "shield.lefthalf.filled") }.disabled(tools.running || blocked || dx.device.bsdNames.isEmpty)
                     Button { tools.exportReport(dx) } label: { Label("Export IT report...", systemImage: "square.and.arrow.up") }
                 }
                 if let p = tools.progress { ProgressView(value: p) }

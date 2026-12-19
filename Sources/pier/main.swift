@@ -92,6 +92,11 @@ case "bluetooth":
     func show(_ l: [BTDevice]) { for d in l { print("\(d.paired ? "paired" : "nearby")\t\(d.transport)\t\(d.kind.label)\t(\(d.confidence.rawValue))\t\(d.name)\t\(d.company ?? "-")\t\(d.rssi.map { "\($0) dBm" } ?? "-")\(d.connected ? "\tconnected" : "")"); if let n = BluetoothClassifier.securityNote(for: d) { print("   note: \(n)") } }; print("\(l.count) device(s)") }
     if sub == "scan" { let sc = BluetoothLiveScan(); sc.log = { print($0) }; show(sc.scan(seconds: Double(args.count > 2 ? args[2] : "10") ?? 10)) } else { show(BluetoothScanner.paired()) }
     exit(0)
+case "vmread":
+    // pier vmread IMAGE   (scan a disk image in the locked-down mini-VM; the app does the same for a connected drive via the helper)
+    guard args.count > 1 else { print("usage: pier vmread IMAGE_FILE"); exit(2) }
+    switch VMRead.scan(image: args[1]) { case .success(let r): print(r.text); case .failure(let e): print("error: \(e.localizedDescription)"); exit(1) }
+    exit(0)
 case "history":
     for e in DeviceHistory.shared.all() { print("\(e.trusted ? "trusted" : "seen   ")  \(e.name)  first \(e.firstSeen)  \(e.times)x") }; exit(0)
 case "events":

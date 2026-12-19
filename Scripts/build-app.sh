@@ -21,6 +21,7 @@ cat > "$APP/Contents/Library/LaunchDaemons/io.github.kmoussat.pier.helper.plist"
 </dict></plist>
 PL
 cp -R "$BIN"/Pier_PierCore.bundle "$APP/Contents/Resources/" 2>/dev/null || true
+mkdir -p "$APP/Contents/Resources/Scripts"; cp Scripts/quarantine-scan.sh "$APP/Contents/Resources/Scripts/"; cp -R Quarantine "$APP/Contents/Resources/Quarantine"
 cp Resources/Pier.icns "$APP/Contents/Resources/Pier.icns"
 cp -R Resources/App/*.lproj "$APP/Contents/Resources/"
 # libusb is linked dynamically from Homebrew; bundle a copy so the app runs without it.
@@ -48,6 +49,7 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>CFBundleShortVersionString</key><string>$VERSION</string><key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Pier lists nearby and paired Bluetooth devices and explains why one will not connect. It never pairs or sends anything without you asking.</string>
 <key>NSLocalNetworkUsageDescription</key><string>Pier looks for phones and other devices on your Wi-Fi so you can connect to them. It only talks to devices on your own network.</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string><string>es</string><string>de</string></array>
 </dict></plist>

@@ -1,0 +1,98 @@
+import Foundation
+
+public struct VMReadReport: Sendable {
+    public var sha256: String, filesystem: String
+    public var bytes: Int64, files: Int
+    public var autorun: Int, doubleExtension: Int, executables: Int, scripts: Int, archives: Int, malware: Int
+    public var malwareNames: [String]
+    public var officialSignatures: Bool
+    public var verdict: String {
+        if malware > 0 { return "Malware signatures matched: do not open these files." }
+        if autorun + doubleExtension > 0 { return "Suspicious items found (autorun or disguised file names): be careful." }
+        if executables + scripts > 0 { return "No known malware, but the drive contains programs or scripts." }
+        return "Nothing suspicious found."
+    }
+    public var text: String {
+        """
+        Read through the mini-VM (no network, nothing mounted on this Mac)
+        Filesystem: \(filesystem)   Files: \(files)   Size: \(bytes) bytes
+        SHA-256 of the image: \(sha256)
+        Autorun files: \(autorun)   Disguised names (e.g. .pdf.exe): \(doubleExtension)
+        Programs: \(executables)   Scripts: \(scripts)   Archives: \(archives)
+        Malware matches: \(malware)\(malwareNames.isEmpty ? "" : "\n  " + malwareNames.joined(separator: "\n  "))
+        Signatures: \(officialSignatures ? "official ClamAV database" : "Pier test signature only (run the signature update for full coverage)")
+        Verdict: \(verdict)
+        """
+    }
+}
+
+/// "Read USB through a mini-VM": the drive is copied read-only (by the privileged helper, which refuses internal disks and policy-blocked
+/// devices) into a temporary image, and only that image is streamed into a locked-down Linux guest (Docker: no network, read-only root,
+/// no capabilities, no shared folders). 7-Zip parses the filesystem in user space, so neither macOS nor the guest kernel mounts untrusted
+/// filesystem structures. This is an inspection route, not a way around device control: a blocked device is never attached or read.
+public enum VMRead {
+    public enum Failure: Error, LocalizedError, Sendable {
+        case noDocker, noScript, imaging(String), guest(String)
+        public var errorDescription: String? {
+            switch self {
+            case .noDocker: "Docker Desktop is needed for the mini-VM and was not found. Install and start it, then try again."
+            case .noScript: "The quarantine scanner is missing from this Pier build."
+            case .imaging(let m): m
+            case .guest(let m): "The mini-VM scan failed: \(m)"
+            }
+        }
+    }
+
+    public static func dockerPath() -> String? {
+        ["/usr/local/bin/docker", "/opt/homebrew/bin/docker", "/Applications/Docker.app/Contents/Resources/bin/docker"].first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    public static func scannerScript() -> String? {
+        let fm = FileManager.default
+        var candidates = [Bundle.main.resourcePath.map { $0 + "/Scripts/quarantine-scan.sh" }].compactMap { $0 }
+        candidates.append(FileManager.default.currentDirectoryPath + "/Scripts/quarantine-scan.sh")
+        return candidates.first { fm.isExecutableFile(atPath: $0) }
+    }
+
+    /// Scans an existing image (also used by the tests and the command line).
+    public static func scan(image: String) -> Result<VMReadReport, Failure> {
+        guard let docker = dockerPath() else { return .failure(.noDocker) }
+        guard let script = scannerScript() else { return .failure(.noScript) }
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = [script, image]
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = (docker as NSString).deletingLastPathComponent + ":/usr/bin:/bin:/usr/sbin:/sbin"; p.environment = env
+        let out = Pipe(), err = Pipe(); p.standardOutput = out; p.standardError = err
+        do { try p.run() } catch { return .failure(.guest(error.localizedDescription)) }
+        let data = out.fileHandleForReading.readDataToEndOfFile(); let e = err.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        guard p.terminationStatus == 0, let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return .failure(.guest(String(decoding: e, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? "no report"))
+        }
+        return .success(parse(o))
+    }
+
+    static func parse(_ o: [String: Any]) -> VMReadReport {
+        let f = o["findings"] as? [String: Any] ?? [:]
+        func n(_ k: String) -> Int { (f[k] as? Int) ?? 0 }
+        return VMReadReport(sha256: o["sha256"] as? String ?? "?", filesystem: o["filesystem"] as? String ?? "unknown", bytes: (o["bytes"] as? Int64) ?? Int64(o["bytes"] as? Int ?? 0),
+                            files: o["files"] as? Int ?? 0, autorun: n("autorunInf"), doubleExtension: n("doubleExtension"), executables: n("executables"), scripts: n("scripts"),
+                            archives: n("archives"), malware: n("malwareSignatures"), malwareNames: o["malware"] as? [String] ?? [], officialSignatures: o["officialSignatures"] as? Bool ?? false)
+    }
+
+    /// Temporary image location inside the user's cache folder (the helper only writes new files under /Users/).
+    public static func temporaryImagePath(name: String) -> String {
+        let dir = NSHomeDirectory() + "/Library/Caches/Pier/vmread"
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let safe = name.filter { $0.isLetter || $0.isNumber || $0 == "-" }
+        return dir + "/\(safe.isEmpty ? "device" : safe)-\(Int(Date().timeIntervalSince1970)).img"
+    }
+
+    /// Full flow for a connected drive: read-only image through the helper, scan in the mini-VM, delete the image.
+    public static func read(wholeDisk: String, deviceName: String) async -> Result<VMReadReport, Failure> {
+        if dockerPath() == nil { return .failure(.noDocker) }
+        let img = temporaryImagePath(name: deviceName)
+        defer { try? FileManager.default.removeItem(atPath: img) }
+        let r = await HelperClient.shared.rescue(source: wholeDisk, destination: img)
+        if let e = r.error { return .failure(.imaging(e)) }
+        return await Task.detached { scan(image: img) }.value
+    }
+}
