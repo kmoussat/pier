@@ -18,7 +18,10 @@ Legend: DONE = built and tested here (unit tests or a real run); PARTIAL = built
 | Disk usage and duplicate finder | DONE (list view, no treemap) | `DiskAnalysis`, `pier usage`, `pier dupes` | unit test |
 | Rescue copy (read-only image, bad-range log, SHA-256) | DONE | `Rescue`, `pier rescue`, helper, app button | unit test on a file; raw device path not run on a failing drive |
 | Encrypted vault (AES-256 sparse bundle) | DONE | `Vault`, `pier vault`, app sheet | unit test (create, wrong passphrase, open, close) |
-| Android over ADB: browse, send, download, delete | DONE | `AndroidADB`, app | real Pixel |
+| Android over ADB: browse (back/forward/up, breadcrumbs, places, filter, sortable columns), multi-select, download, delete, send | DONE | `AndroidADB`, app | real Pixel over USB and Wi-Fi; selection and double-click verified by UI test |
+| Android drag and drop: Finder to phone, phone to Finder (single item, files up to 64 MB; folders and bigger files use Download) | DONE (single item) | `AndroidDetailView` | `spike/diag/ui-drag-test.sh` with synthetic mouse drags, both directions |
+| Wi-Fi scanner: find phones on the LAN, identify by Bonjour/ADB, host name, IEEE vendor, ports; manual address kept | DONE | `NetworkScanner`, `ConnectSheet`, `pier network` | real LAN (router, extender, TV box, a Galaxy phone identified); 7 unit tests |
+| Bluetooth | PLAN ONLY | `docs/BLUETOOTH.md` | adapter was off; nothing built |
 | Android photo import with duplicate detection, folder backup | PARTIAL | `AndroidImport`, `pier android import`, app buttons | built, not run against the phone's photos |
 | Android wireless pairing | PARTIAL | `pier android pair/connect`, app sheet | built, not run |
 | Quarantine inspect (no network, stdin image, 7-Zip) | DONE | `Quarantine/`, `Scripts/quarantine-scan.sh` | test image, official ClamAV database |

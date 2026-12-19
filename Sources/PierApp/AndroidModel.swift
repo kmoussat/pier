@@ -68,6 +68,15 @@ import CoreTransferable
         guard path != "/sdcard", path != "/" else { return }
         open(d, path: (path as NSString).deletingLastPathComponent)
     }
+    private var anchor: String?
+    /// Click selection for rows whose cell also starts drags: plain click selects one, Command toggles, Shift extends from the last click.
+    func tap(_ e: AndroidEntry) {
+        let flags = NSEvent.modifierFlags
+        let ids = visible.map { $0.id }
+        if flags.contains(.command) { if selection.contains(e.id) { selection.remove(e.id) } else { selection.insert(e.id) }; anchor = e.id }
+        else if flags.contains(.shift), let a = anchor, let i = ids.firstIndex(of: a), let j = ids.firstIndex(of: e.id) { selection = Set(ids[min(i, j)...max(i, j)]) }
+        else { selection = [e.id]; anchor = e.id }
+    }
     func goBack(_ d: AndroidDevice) { guard let p = back.popLast() else { return }; forward.append(path); open(d, path: p, recordHistory: false) }
     func goForward(_ d: AndroidDevice) { guard let p = forward.popLast() else { return }; back.append(path); open(d, path: p, recordHistory: false) }
 
@@ -153,30 +162,6 @@ import CoreTransferable
         Task.detached {
             let err = AndroidADB.delete(d, path: entry.path)
             await MainActor.run { self.note = err == nil ? "Deleted \(entry.name)." : "Delete failed: \(err!)"; self.busy = false; self.open(d) }
-        }
-    }
-}
-
-/// Dragging a phone file onto Finder: the file is pulled over ADB when it is dropped.
-struct PhoneFile: Transferable {
-    let serial: String; let path: String; let name: String
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .data) { item in
-            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pier-drag-" + UUID().uuidString)
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            if let err = AndroidADB.pull(AndroidDevice(id: item.serial, state: .device, model: "", transport: "usb"), remote: item.path, to: dir.path) { throw NSError(domain: "Pier", code: 1, userInfo: [NSLocalizedDescriptionKey: err]) }
-            return SentTransferredFile(dir.appendingPathComponent(item.name))
-        }
-    }
-}
-struct PhoneFolder: Transferable {
-    let serial: String; let path: String; let name: String
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .folder) { item in
-            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pier-drag-" + UUID().uuidString)
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            if let err = AndroidADB.pull(AndroidDevice(id: item.serial, state: .device, model: "", transport: "usb"), remote: item.path, to: dir.path) { throw NSError(domain: "Pier", code: 1, userInfo: [NSLocalizedDescriptionKey: err]) }
-            return SentTransferredFile(dir.appendingPathComponent(item.name))
         }
     }
 }
@@ -276,7 +261,9 @@ struct AndroidDetailView: View {
             TableColumn("Name", value: \.name) { e in
                 HStack(spacing: 6) { Image(systemName: e.isDirectory ? "folder.fill" : "doc").foregroundStyle(e.isDirectory ? Theme.brand : .secondary); Text(e.name).lineLimit(1) }
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    .onDrag { provider(for: e) }
+                    .onDrag { provider(for: e) }                                  // drag out (works for Finder); it swallows the click, so selection is done below
+                    .simultaneousGesture(TapGesture().onEnded { model.tap(e) })
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { if e.isDirectory { model.open(device, path: e.path) } })
             }
             TableColumn("Size", value: \.size) { e in Text(e.isDirectory ? "--" : ByteCountFormatter.string(fromByteCount: e.size, countStyle: .file)).foregroundStyle(.secondary) }.width(min: 70, ideal: 90, max: 120)
             TableColumn("Modified", value: \.modified) { e in Text(e.modified).foregroundStyle(.secondary) }.width(min: 120, ideal: 140, max: 170)
@@ -296,7 +283,7 @@ struct AndroidDetailView: View {
     var actionBar: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(model.selection.isEmpty ? "\(model.visible.count) items" : "\(model.selection.count) selected").font(.callout).foregroundStyle(.secondary)
+                Text(model.selection.isEmpty ? "\(model.visible.count) \(model.visible.count == 1 ? "item" : "items")" : "\(model.selection.count) selected").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button { model.downloadSelected(device) } label: { Label("Download", systemImage: "arrow.down.to.line") }.disabled(model.selection.isEmpty || model.busy)
                 Button(role: .destructive) { model.deleteSelected(device) } label: { Label("Delete", systemImage: "trash") }.disabled(model.selection.isEmpty || model.busy)
