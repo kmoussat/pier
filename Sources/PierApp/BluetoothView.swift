@@ -21,7 +21,7 @@ import PierCore
         p.onProgress = { [weak self] m in Task { @MainActor in self?.activity = m } }
         p.onConfirm = { code in
             let alert = NSAlert(); alert.messageText = "Pair with \(d.name)?"
-            alert.informativeText = String(format: "Check that the phone shows the same code: %06d.\nOnly pair if the codes match and you started this pairing.", code)
+            alert.informativeText = String(format: "Check that the phone shows the same code: %06d.\nOnly pair if the codes match and you started this pairing.\nAnswer within about 30 seconds, or the pairing times out.", code)
             alert.addButton(withTitle: "The codes match, pair"); alert.addButton(withTitle: "Cancel")
             return alert.runModal() == .alertFirstButtonReturn
         }

@@ -32,7 +32,7 @@ public final class BluetoothPairing: NSObject, IOBluetoothDevicePairDelegate, @u
     public func devicePairingPINCodeRequest(_ sender: Any!) { onProgress("This device asks for a PIN code, which Pier does not support yet. Use System Settings > Bluetooth.") }
     public func devicePairingFinished(_ sender: Any!, error: IOReturn) {
         NSLog("Pier: pairing finished, error %x", error)
-        onFinished(error == kIOReturnSuccess ? nil : "Pairing failed or was refused (code \(String(error, radix: 16))).")
+        onFinished(error == kIOReturnSuccess ? nil : "Pairing did not finish (code \(String(error, radix: 16))). The phone and the Mac only wait about 30 seconds for the confirmation, and the phone may also have refused it. Put the phone back in pairing mode and try again, answering quickly.")
     }
 }
 
