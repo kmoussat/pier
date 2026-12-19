@@ -90,6 +90,13 @@ case "bluetooth":
     let sub = args.count > 1 ? args[1] : "paired"
     print("Bluetooth radio: \(BluetoothScanner.radioState())")
     func show(_ l: [BTDevice]) { for d in l { print("\(d.paired ? "paired" : "nearby")\t\(d.transport)\t\(d.kind.label)\t(\(d.confidence.rawValue))\t\(d.name)\t\(d.company ?? "-")\t\(d.rssi.map { "\($0) dBm" } ?? "-")\(d.connected ? "\tconnected" : "")"); if let n = BluetoothClassifier.securityNote(for: d) { print("   note: \(n)") } }; print("\(l.count) device(s)") }
+    if sub == "send", args.count > 3 {   // pier bluetooth send ADDRESS FILE   (the phone must be paired with this Mac)
+        let opp = BluetoothOPP(); var done = false
+        opp.status = { print($0) }; opp.progress = { if $0 >= 1 { print("100%") } }
+        opp.send(file: URL(fileURLWithPath: args[3]), to: args[2]) { err in print(err ?? "sent"); done = true }
+        while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
+        exit(0)
+    }
     if sub == "scan" { let sc = BluetoothLiveScan(); sc.log = { print($0) }; show(sc.scan(seconds: Double(args.count > 2 ? args[2] : "10") ?? 10)) } else { show(BluetoothScanner.paired()) }
     exit(0)
 case "vmread":

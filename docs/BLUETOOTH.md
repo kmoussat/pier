@@ -45,3 +45,7 @@ Status: prototype built 2026-12-19 (paired list, live scan, classifier, security
 - The radio check (system_profiler) runs off the main thread; the scan no longer blocks the UI (`BluetoothLiveScan.start/stop/snapshot`; the CLI keeps the blocking `scan`).
 - Tested in the GUI on this Mac: radio on, scan found 5 nearby and 3 paired devices, no permission prompt appeared (the host app already had Bluetooth access). Launch flag: `--select-bluetooth`.
 - Not built: pair/connect/forget buttons, send file (OPP), diagnostics "why will it not connect". A first-run permission denial shows a message pointing to System Settings > Privacy & Security > Bluetooth, but that path is untested.
+
+## Pairing and file send built, not yet tested (2026-12-19)
+- `Sources/PierCore/BluetoothTransfer.swift`: `BluetoothPairing` (IOBluetoothDevicePair; the numeric code goes to the UI, which must ask the user to compare it with the phone; nothing is confirmed automatically) and `BluetoothOPP` (Object Push client with a hand-written OBEX client over RFCOMM: SDP lookup of service 0x1105, Connect, chunked Put with Name and Length headers, End-of-Body, Disconnect). App: "Pair..." on nearby classic devices, "Send file..." on paired phones, progress bar. CLI: `pier bluetooth send ADDRESS FILE` (paired devices only).
+- Needs the Pixel in pairing mode (Settings > Connected devices > Pair new device, screen kept open) to be tested; on Android the received file needs the user's accept tap. Only the "not paired" refusal path has been exercised so far.

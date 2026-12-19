@@ -8,7 +8,37 @@ import PierCore
     @Published var scanning = false
     @Published var status = ""
     @Published var showUnnamed = false
+    @Published var activity = ""
+    @Published var progress: Double?
     private var scanner: BluetoothLiveScan?
+    private var pairing: BluetoothPairing?
+    private var opp: BluetoothOPP?
+
+    /// Pairing: the numeric code shown here must match the one on the phone; Pier asks you and never confirms by itself.
+    func pair(_ d: BTDevice) {
+        guard let a = d.address else { return }
+        let p = BluetoothPairing(); pairing = p; activity = "Pairing with \(d.name)... watch the phone for a pairing request."
+        p.onProgress = { [weak self] m in Task { @MainActor in self?.activity = m } }
+        p.onConfirm = { code in
+            let alert = NSAlert(); alert.messageText = "Pair with \(d.name)?"
+            alert.informativeText = String(format: "Check that the phone shows the same code: %06d.\nOnly pair if the codes match and you started this pairing.", code)
+            alert.addButton(withTitle: "The codes match, pair"); alert.addButton(withTitle: "Cancel")
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+        p.onFinished = { [weak self] err in Task { @MainActor in self?.activity = err ?? "Paired with \(d.name)."; self?.pairing = nil; self?.refreshRadio() } }
+        if !p.start(address: a) { activity = "Could not start pairing. Make sure the phone is in pairing mode (Bluetooth settings open) and scan again." }
+    }
+
+    /// Send one file to a paired phone (Object Push). The phone asks you to accept it.
+    func send(_ d: BTDevice) {
+        guard let a = d.address else { return }
+        let panel = NSOpenPanel(); panel.message = "Choose a file to send to \(d.name) over Bluetooth (slow: about 1-2 Mbit/s, fine for photos and documents)"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let o = BluetoothOPP(); opp = o; progress = 0; activity = "Sending \(url.lastPathComponent) to \(d.name)..."
+        o.status = { [weak self] m in Task { @MainActor in self?.activity = m } }
+        o.progress = { [weak self] f in Task { @MainActor in self?.progress = f } }
+        o.send(file: url, to: a) { [weak self] err in Task { @MainActor in self?.progress = nil; self?.activity = err ?? "Sent \(url.lastPathComponent) to \(d.name)."; self?.opp = nil } }
+    }
 
     /// system_profiler takes a second or two, so it never runs on the main thread.
     func refreshRadio() {
@@ -54,6 +84,10 @@ struct BluetoothView: View {
                 Toggle("Show unnamed devices", isOn: $model.showUnnamed).toggleStyle(.checkbox).font(.callout)
             }
             if !model.status.isEmpty { Text(model.status).font(.callout).foregroundStyle(.secondary) }
+            if !model.activity.isEmpty || model.progress != nil {
+                VStack(alignment: .leading, spacing: 4) { Text(model.activity).font(.callout); if let p = model.progress { ProgressView(value: p) } }
+                    .padding(10).background(RoundedRectangle(cornerRadius: 8).fill(Theme.brand.opacity(0.12)))
+            }
             List {
                 ForEach(model.shown) { d in
                     VStack(alignment: .leading, spacing: 3) {
@@ -66,6 +100,10 @@ struct BluetoothView: View {
                             }
                             Spacer()
                             if let r = d.rssi { Label("\(r) dBm", systemImage: r > -60 ? "wifi" : "wifi.exclamationmark").font(.caption).foregroundStyle(.secondary).labelStyle(.titleAndIcon) }
+                            if d.transport == "classic", d.address != nil {
+                                if d.paired { if d.kind == .phone || d.kind == .unknown { Button("Send file...") { model.send(d) }.font(.caption) } }
+                                else { Button("Pair...") { model.pair(d) }.font(.caption) }
+                            }
                             Text(d.confidence.rawValue).font(.caption2).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Color.gray.opacity(0.2)))
                         }
                         if let n = BluetoothClassifier.securityNote(for: d) {
@@ -75,7 +113,7 @@ struct BluetoothView: View {
                 }
                 if model.shown.isEmpty { Text("No devices yet. Press Scan.").foregroundStyle(.secondary) }
             }.frame(minHeight: 220)
-            Text("Pier only lists devices and explains what they are; it does not pair or send anything without you asking. Low Energy devices use rotating addresses, so unnamed ones stay unidentified. Sending a file to a phone over Bluetooth (OPP) is planned and needs the phone paired first.")
+            Text("Pier only lists devices and explains what they are; it does not pair or send anything without you asking. Low Energy devices use rotating addresses, so unnamed ones stay unidentified. To send a file, pair the phone first (put it in pairing mode: Bluetooth settings open), then use Send file on its row. The phone asks you to accept it.")
                 .font(.caption).foregroundStyle(.tertiary)
         }.padding(24)
     }

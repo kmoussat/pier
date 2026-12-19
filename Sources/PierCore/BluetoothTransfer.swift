@@ -1,0 +1,138 @@
+import Foundation
+import IOBluetooth
+
+/// Pairing with a classic Bluetooth device through IOBluetoothDevicePair. The numeric comparison code is handed to `onConfirm`, which must
+/// answer only after the user has compared it with the code on the other device. Nothing is confirmed automatically.
+public final class BluetoothPairing: NSObject, IOBluetoothDevicePairDelegate, @unchecked Sendable {
+    public var onConfirm: (Int) -> Bool = { _ in false }
+    public var onFinished: (String?) -> Void = { _ in }       // nil = success, else a readable error
+    public var onProgress: (String) -> Void = { _ in }
+    private var pair: IOBluetoothDevicePair?
+
+    public func start(address: String) -> Bool {
+        guard let dev = IOBluetoothDevice(addressString: address) else { return false }
+        pair = IOBluetoothDevicePair(device: dev)
+        pair?.delegate = self
+        return pair?.start() == kIOReturnSuccess
+    }
+    public func stop() { pair?.stop(); pair = nil }
+
+    public func devicePairingStarted(_ sender: Any!) { onProgress("Pairing started.") }
+    public func devicePairingConnecting(_ sender: Any!) { onProgress("Connecting...") }
+    public func devicePairingUserConfirmationRequest(_ sender: Any!, numericValue: BluetoothNumericValue) {
+        let ok = onConfirm(Int(numericValue))
+        (sender as? IOBluetoothDevicePair)?.replyUserConfirmation(ok)
+    }
+    public func devicePairingPINCodeRequest(_ sender: Any!) { onProgress("This device asks for a PIN code, which Pier does not support yet. Use System Settings > Bluetooth.") }
+    public func devicePairingFinished(_ sender: Any!, error: IOReturn) {
+        onFinished(error == kIOReturnSuccess ? nil : "Pairing failed or was refused (code \(String(error, radix: 16))).")
+    }
+}
+
+/// Object Push Profile client: sends one file to a paired phone over an RFCOMM channel using a small hand-written OBEX client
+/// (Connect, Put in chunks with Name and Length headers, final End-of-Body, Disconnect). The phone asks its user to accept the file.
+/// Call from the main thread; delegates run on the main run loop. `completion` gets nil on success or a readable error.
+public final class BluetoothOPP: NSObject, IOBluetoothRFCOMMChannelDelegate, @unchecked Sendable {
+    private var device: IOBluetoothDevice?
+    private var channel: IOBluetoothRFCOMMChannel?
+    private var data = Data()
+    private var name = ""
+    private var offset = 0
+    private var maxPacket = 0x2000
+    private var inbox = Data()
+    private enum Phase { case idle, sdp, opening, connecting, putting, disconnecting, done }
+    private var phase = Phase.idle
+    private var completion: ((String?) -> Void)?
+    public var progress: (Double) -> Void = { _ in }
+    public var status: (String) -> Void = { _ in }
+
+    public func send(file: URL, to address: String, completion: @escaping (String?) -> Void) {
+        guard let d = try? Data(contentsOf: file) else { completion("Could not read the file."); return }
+        guard let dev = IOBluetoothDevice(addressString: address) else { completion("Unknown device address."); return }
+        guard dev.isPaired() else { completion("The phone is not paired with this Mac. Pair it first."); return }
+        data = d; name = file.lastPathComponent; offset = 0; device = dev; self.completion = completion; phase = .sdp
+        status("Looking up the phone's file-receiving service...")
+        let r = dev.performSDPQuery(self)
+        if r != kIOReturnSuccess { finish("Could not query the phone (code \(String(r, radix: 16))). Is Bluetooth on, and is the phone nearby?") }
+    }
+
+    @objc public func sdpQueryComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
+        guard phase == .sdp else { return }
+        guard status == kIOReturnSuccess else { finish("The phone did not answer the service query (code \(String(status, radix: 16))). Unlock it and keep Bluetooth on."); return }
+        guard let rec = device.getServiceRecord(for: IOBluetoothSDPUUID(uuid16: 0x1105)) else { finish("The phone does not offer file receiving over Bluetooth (Object Push)."); return }
+        var chan: BluetoothRFCOMMChannelID = 0
+        guard rec.getRFCOMMChannelID(&chan) == kIOReturnSuccess else { finish("Could not find the phone's file-receiving channel."); return }
+        phase = .opening; self.status("Opening the connection...")
+        var ch: IOBluetoothRFCOMMChannel?
+        if device.openRFCOMMChannelAsync(&ch, withChannelID: chan, delegate: self) != kIOReturnSuccess { finish("Could not open a Bluetooth connection to the phone.") }
+        channel = ch
+    }
+
+    public func rfcommChannelOpenComplete(_ ch: IOBluetoothRFCOMMChannel!, status: IOReturn) {
+        guard status == kIOReturnSuccess else { finish("The phone refused the connection (code \(String(status, radix: 16)))."); return }
+        phase = .connecting
+        write([0x80, 0x00, 0x07, 0x10, 0x00, 0x20, 0x00])   // OBEX Connect: version 1.0, flags 0, max packet 8192
+    }
+
+    public func rfcommChannelData(_ ch: IOBluetoothRFCOMMChannel!, data p: UnsafeMutableRawPointer!, length: Int) {
+        inbox.append(Data(bytes: p, count: length))
+        while inbox.count >= 3 {
+            let len = Int(inbox[inbox.startIndex + 1]) << 8 | Int(inbox[inbox.startIndex + 2])
+            if inbox.count < len { return }
+            let pkt = Array(inbox.prefix(len)); inbox = Data(inbox.dropFirst(len))
+            handle(pkt)
+        }
+    }
+
+    public func rfcommChannelClosed(_ ch: IOBluetoothRFCOMMChannel!) { if phase != .done && phase != .disconnecting { finish("The connection closed before the transfer finished.") } }
+
+    private func handle(_ pkt: [UInt8]) {
+        let code = pkt[0]
+        switch phase {
+        case .connecting:
+            guard code == 0xA0 else { finish("The phone refused the file transfer (response \(String(code, radix: 16)))."); return }
+            if pkt.count >= 7 { maxPacket = min(0x2000, Int(pkt[5]) << 8 | Int(pkt[6])) }
+            phase = .putting; status("Waiting for the phone to accept the file...")
+            sendChunk(first: true)
+        case .putting:
+            if code == 0x90 { sendChunk(first: false) }                  // Continue
+            else if code == 0xA0 { progress(1); phase = .disconnecting; write([0x81, 0x00, 0x03]); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.finish(nil) } }   // Success
+            else if code == 0xC3 || code == 0xC1 || code == 0xC0 { finish("The phone declined the file.") }
+            else { finish("The phone stopped the transfer (response \(String(code, radix: 16))).") }
+        default: break
+        }
+    }
+
+    private func header(_ id: UInt8, _ payload: [UInt8]) -> [UInt8] { [id, UInt8((payload.count + 3) >> 8), UInt8((payload.count + 3) & 0xFF)] + payload }
+
+    private func sendChunk(first: Bool) {
+        var headers: [UInt8] = []
+        if first {
+            var n: [UInt8] = []; for u in name.utf16 { n += [UInt8(u >> 8), UInt8(u & 0xFF)] }; n += [0, 0]
+            headers += header(0x01, n)
+            let l = UInt32(data.count); headers += [0xC3, UInt8(l >> 24), UInt8((l >> 16) & 0xFF), UInt8((l >> 8) & 0xFF), UInt8(l & 0xFF)]
+        }
+        let room = maxPacket - 3 - headers.count - 3
+        let remaining = data.count - offset
+        let take = max(0, min(room, remaining))
+        let isLast = take == remaining
+        let body = [UInt8](data[offset..<(offset + take)])
+        headers += header(isLast ? 0x49 : 0x48, body)
+        offset += take
+        progress(Double(offset) / Double(max(1, data.count)))
+        let op: UInt8 = isLast ? 0x82 : 0x02
+        write([op, UInt8((headers.count + 3) >> 8), UInt8((headers.count + 3) & 0xFF)] + headers)
+    }
+
+    private func write(_ bytes: [UInt8]) {
+        var b = bytes; guard let ch = channel else { return }
+        var off = 0; let mtu = max(20, Int(ch.getMTU()))
+        while off < b.count { let n = min(mtu, b.count - off); _ = b.withUnsafeMutableBytes { ch.writeSync($0.baseAddress!.advanced(by: off), length: UInt16(n)) }; off += n }
+    }
+
+    private func finish(_ error: String?) {
+        guard phase != .done else { return }
+        phase = .done; channel?.close(); device?.closeConnection()
+        let c = completion; completion = nil; c?(error)
+    }
+}
