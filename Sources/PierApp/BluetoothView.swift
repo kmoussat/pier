@@ -29,6 +29,24 @@ import PierCore
         if !p.start(address: a) { activity = "Could not start pairing. Make sure the phone is in pairing mode (Bluetooth settings open) and scan again." }
     }
 
+    func disconnect(_ d: BTDevice) {
+        guard let a = d.address else { return }
+        activity = BluetoothManage.disconnect(address: a) ?? "Disconnected \(d.name)."
+        Task { try? await Task.sleep(nanoseconds: 800_000_000); refreshRadio() }
+    }
+
+    /// Forget removes the pairing from this Mac only; the other device keeps its own entry until you remove it there too.
+    func forget(_ d: BTDevice) {
+        guard let a = d.address else { return }
+        let alert = NSAlert(); alert.messageText = "Forget \(d.name)?"
+        alert.informativeText = "This Mac will no longer be paired with it, and you will have to pair again to use it. The device itself keeps its own pairing entry until you also remove this Mac there."
+        alert.addButton(withTitle: "Cancel"); alert.addButton(withTitle: "Forget")
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        activity = BluetoothManage.forget(address: a) ?? "Forgot \(d.name). Remove this Mac from the device's Bluetooth settings too."
+        devices.removeAll { $0.address == a && $0.paired }
+        Task { try? await Task.sleep(nanoseconds: 800_000_000); refreshRadio() }
+    }
+
     /// Send one file to a paired phone (Object Push). The phone asks you to accept it.
     func send(_ d: BTDevice) {
         guard let a = d.address else { return }
@@ -102,7 +120,11 @@ struct BluetoothView: View {
                             Spacer()
                             if let r = d.rssi { Label("\(r) dBm", systemImage: r > -60 ? "wifi" : "wifi.exclamationmark").font(.caption).foregroundStyle(.secondary).labelStyle(.titleAndIcon) }
                             if d.transport == "classic", d.address != nil {
-                                if d.paired { if d.kind == .phone || d.kind == .unknown { Button("Send file...") { model.send(d) }.font(.caption) } }
+                                if d.paired {
+                                    if d.kind == .phone || d.kind == .unknown { Button("Send file...") { model.send(d) }.font(.caption) }
+                                    if d.connected { Button("Disconnect") { model.disconnect(d) }.font(.caption) }
+                                    Button("Forget...") { model.forget(d) }.font(.caption)
+                                }
                                 else { Button("Pair...") { model.pair(d) }.font(.caption) }
                             }
                             Text(d.confidence.rawValue).font(.caption2).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Color.gray.opacity(0.2)))

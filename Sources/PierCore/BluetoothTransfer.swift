@@ -136,3 +136,27 @@ public final class BluetoothOPP: NSObject, IOBluetoothRFCOMMChannelDelegate, @un
         let c = completion; completion = nil; c?(error)
     }
 }
+
+/// Disconnect and forget (unpair) a classic Bluetooth device. Disconnect uses the public closeConnection. macOS has no public API to remove a
+/// pairing: Forget calls the undocumented `remove` method of IOBluetoothDevice (the same thing System Settings does), only when the class
+/// responds to it, and verifies the result; if it did not work the caller is told to use System Settings > Bluetooth.
+public enum BluetoothManage {
+    public static func disconnect(address: String) -> String? {
+        guard let d = IOBluetoothDevice(addressString: address) else { return "Unknown device." }
+        guard d.isConnected() else { return nil }
+        let r = d.closeConnection()
+        return r == kIOReturnSuccess ? nil : "Could not disconnect (code \(String(r, radix: 16)))."
+    }
+
+    public static func isPaired(address: String) -> Bool { IOBluetoothDevice(addressString: address)?.isPaired() ?? false }
+
+    public static func forget(address: String) -> String? {
+        guard let d = IOBluetoothDevice(addressString: address), d.isPaired() else { return "That device is not paired with this Mac." }
+        if d.isConnected() { _ = d.closeConnection() }
+        let sel = Selector(("remove"))
+        guard d.responds(to: sel) else { return "This macOS version does not allow Pier to forget devices. Use System Settings > Bluetooth." }
+        _ = d.perform(sel)
+        for _ in 0..<10 { if !(IOBluetoothDevice(addressString: address)?.isPaired() ?? false) { return nil }; Thread.sleep(forTimeInterval: 0.2) }
+        return "macOS kept the pairing. Use System Settings > Bluetooth to forget it."
+    }
+}

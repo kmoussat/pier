@@ -97,6 +97,9 @@ case "bluetooth":
         while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
         exit(0)
     }
+    if (sub == "disconnect" || sub == "forget"), args.count > 2 {   // pier bluetooth disconnect|forget ADDRESS
+        print((sub == "disconnect" ? BluetoothManage.disconnect(address: args[2]) : BluetoothManage.forget(address: args[2])) ?? "done"); exit(0)
+    }
     if sub == "scan" { let sc = BluetoothLiveScan(); sc.log = { print($0) }; show(sc.scan(seconds: Double(args.count > 2 ? args[2] : "10") ?? 10)) } else { show(BluetoothScanner.paired()) }
     exit(0)
 case "vmread":
