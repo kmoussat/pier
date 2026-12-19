@@ -40,3 +40,4 @@ Record every step: what, command, result, how to undo. No secrets.
 - 2026-12-19 22:10: Bluetooth retest (CLI): radio On, 3 paired classic devices decoded (mouse, 2 headsets), 12 s scan found 4 nearby LE (Fitbit now Wearable/medium, 3 unnamed). Pixel not seen (not paired, not advertising). OPP send and a GUI Bluetooth section still not built.
 - 2026-12-19 22:25: Bluetooth sidebar section built and GUI-tested (scan found 5 nearby, 3 paired). Screenshot not committed (shows paired device names).
 - 2026-12-19 22:45: BluetoothPairing + BluetoothOPP built (compile-tested; refusal path for unpaired verified); waiting for Ken to put the Pixel in pairing mode.
+- 2026-12-19 21:50: Pixel paired via Pier (code compared by Ken); OPP send of 44-byte file OK, verified over ADB, file removed. Pixel now paired+connected on this Mac (undo: Forget in System Settings > Bluetooth and on the phone).

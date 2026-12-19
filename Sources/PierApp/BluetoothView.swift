@@ -88,7 +88,8 @@ struct BluetoothView: View {
                 VStack(alignment: .leading, spacing: 4) { Text(model.activity).font(.callout); if let p = model.progress { ProgressView(value: p) } }
                     .padding(10).background(RoundedRectangle(cornerRadius: 8).fill(Theme.brand.opacity(0.12)))
             }
-            List {
+            ScrollView {
+              VStack(alignment: .leading, spacing: 0) {
                 ForEach(model.shown) { d in
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 10) {
@@ -109,10 +110,12 @@ struct BluetoothView: View {
                         if let n = BluetoothClassifier.securityNote(for: d) {
                             Label(n, systemImage: "exclamationmark.shield").font(.caption).foregroundStyle(.orange).padding(.leading, 40)
                         }
-                    }.padding(.vertical, 3)
+                    }.padding(.vertical, 8)
+                    Divider()
                 }
-                if model.shown.isEmpty { Text("No devices yet. Press Scan.").foregroundStyle(.secondary) }
-            }.frame(minHeight: 220)
+                if model.shown.isEmpty { Text("No devices yet. Press Scan.").foregroundStyle(.secondary).padding(.vertical, 8) }
+              }.padding(.horizontal, 6)
+            }.frame(minHeight: 220).background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.08)))
             Text("Pier only lists devices and explains what they are; it does not pair or send anything without you asking. Low Energy devices use rotating addresses, so unnamed ones stay unidentified. To send a file, pair the phone first (put it in pairing mode: Bluetooth settings open), then use Send file on its row. The phone asks you to accept it.")
                 .font(.caption).foregroundStyle(.tertiary)
         }.padding(24)

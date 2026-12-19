@@ -124,7 +124,8 @@ public enum BluetoothScanner {
 
     /// Devices macOS has paired before (classic). Works without a scan.
     public static func paired() -> [BTDevice] {
-        let list = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        var seen = Set<String>()   // macOS can list the same paired phone twice
+        let list = ((IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []).filter { seen.insert($0.addressString ?? UUID().uuidString).inserted }
         return list.map { d in
             let cod = UInt32(d.classOfDevice)
             let byCod = BluetoothClassifier.kind(classOfDevice: cod)

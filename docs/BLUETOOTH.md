@@ -49,3 +49,9 @@ Status: prototype built 2026-12-19 (paired list, live scan, classifier, security
 ## Pairing and file send built, not yet tested (2026-12-19)
 - `Sources/PierCore/BluetoothTransfer.swift`: `BluetoothPairing` (IOBluetoothDevicePair; the numeric code goes to the UI, which must ask the user to compare it with the phone; nothing is confirmed automatically) and `BluetoothOPP` (Object Push client with a hand-written OBEX client over RFCOMM: SDP lookup of service 0x1105, Connect, chunked Put with Name and Length headers, End-of-Body, Disconnect). App: "Pair..." on nearby classic devices, "Send file..." on paired phones, progress bar. CLI: `pier bluetooth send ADDRESS FILE` (paired devices only).
 - Needs the Pixel in pairing mode (Settings > Connected devices > Pair new device, screen kept open) to be tested; on Android the received file needs the user's accept tap. Only the "not paired" refusal path has been exercised so far.
+
+## Hardware test result (2026-12-19): pairing and OPP send work on a Pixel 9 Pro
+- Pairing through Pier's dialog: Pier showed the numeric code, Ken compared it with the phone and confirmed on both; bluetoothd logged "Pairing has completed with result 0". The phone then showed as paired and connected (Minor Type: Mobile Phone).
+- `pier bluetooth send ADDRESS FILE`: SDP lookup, RFCOMM channel, OBEX Connect, Put, End-of-Body, Disconnect all worked; the phone answered Success. The 44-byte text file arrived in the phone's Download folder as `pier-bt-test_HHMMSS.txt` (Android appends a time suffix) with identical content (verified over ADB, then deleted). No accept tap was needed for this small file from an already paired device (the phone had the screen on).
+- Fixed: macOS listed the paired Pixel twice; the list is now de-duplicated by address.
+- Still not built: forget/disconnect buttons, send from the GUI (button exists, not exercised), large files, the "why will it not connect" diagnostics, receiving files.
