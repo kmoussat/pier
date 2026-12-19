@@ -48,3 +48,18 @@ import Testing
         #expect(AndroidADB.dedupe([usb, a, b]).count == 2)  // a USB entry is a different transport and stays
     }
 }
+
+@Suite struct VMEntryTests {
+    @Test func flagsFromNames() {
+        #expect(VMEntry.flags(for: "autorun.inf", malwarePaths: []) == [.autorun])
+        #expect(VMEntry.flags(for: "docs/invoice.pdf.exe", malwarePaths: []).contains(.disguised))
+        #expect(VMEntry.flags(for: "a.txt", malwarePaths: ["a.txt"]) == [.malware])
+        #expect(VMEntry.flags(for: "photo.jpg", malwarePaths: []).isEmpty)
+        #expect(VMEntry.flags(for: "tools/run.sh", malwarePaths: []) == [.script])
+    }
+    @Test func parsesEntries() {
+        let r = VMRead.parse(["findings": [:], "malware": ["x/bad.txt => Sig FOUND"], "truncated": true,
+                              "entries": [["p": "x/bad.txt", "s": 5], ["p": "ok.txt", "s": 7]]])
+        #expect(r.entries.count == 2); #expect(r.entries[0].flags == [.malware]); #expect(r.truncated)
+    }
+}

@@ -7,6 +7,7 @@ import PierCore
 @MainActor final class DevImageModel: ObservableObject {
     @Published var images: [String] = []
     @Published var output: [String: String] = [:]
+    @Published var reports: [String: VMReadReport] = [:]
     @Published var busy = false
     @Published var mounts: [String: String] = [:]    // image path -> mount point
 
@@ -34,7 +35,7 @@ import PierCore
             let r = VMRead.scan(image: path)
             await MainActor.run {
                 self.busy = false
-                switch r { case .success(let rep): self.output[path] = rep.text; case .failure(let e): self.output[path] = e.localizedDescription }
+                switch r { case .success(let rep): self.output[path] = rep.text; self.reports[path] = rep; case .failure(let e): self.output[path] = e.localizedDescription }
             }
         }
     }
@@ -77,7 +78,8 @@ struct DevImageView: View {
                 }
                 if dev.busy { ProgressView().controlSize(.small) }
             }
-            if let o = dev.output[path] { ScrollView { Text(o).font(.system(.callout, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.padding(10).background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.12))) }
+            if let o = dev.output[path] { ScrollView { Text(o).font(.system(.callout, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: dev.reports[path] == nil ? .infinity : 130).padding(10).background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.12))) }
+            if let r = dev.reports[path] { Text("Files in the mini-VM").font(.headline); VMExplorerView(report: r).frame(minHeight: 230) }
             Spacer()
         }.padding(24)
     }

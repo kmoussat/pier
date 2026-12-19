@@ -1,6 +1,35 @@
 import Foundation
 
+public struct VMEntry: Sendable, Hashable, Identifiable {
+    public var id: String { path }
+    public var path: String          // relative to the drive root, "/" separated
+    public var size: Int64
+    public enum Flag: String, Sendable { case malware = "malware", autorun = "autorun", disguised = "disguised name", program = "program", script = "script", archive = "archive" }
+    public var flags: [Flag]
+    public var name: String { (path as NSString).lastPathComponent }
+    public var folder: String { let f = (path as NSString).deletingLastPathComponent; return f }
+
+    /// Flags from the name (and the malware hit list). The guest's content-based checks only produce counts, so a renamed program is not flagged here.
+    public static func flags(for path: String, malwarePaths: Set<String>) -> [Flag] {
+        let n = (path as NSString).lastPathComponent.lowercased()
+        let ext = (n as NSString).pathExtension
+        var f: [Flag] = []
+        if malwarePaths.contains(path) { f.append(.malware) }
+        if n == "autorun.inf" { f.append(.autorun) }
+        let parts = n.split(separator: ".")
+        let docExt: Set<String> = ["pdf", "doc", "docx", "xls", "xlsx", "jpg", "jpeg", "png", "txt", "mp3", "mp4", "zip"]
+        let runExt: Set<String> = ["exe", "scr", "com", "bat", "cmd", "js", "vbs", "ps1", "msi", "lnk", "jar"]
+        if parts.count >= 3, docExt.contains(String(parts[parts.count - 2])), runExt.contains(ext) { f.append(.disguised) }
+        if ["exe", "dll", "scr", "msi", "com", "app", "pkg", "dmg", "jar", "so", "dylib"].contains(ext) { f.append(.program) }
+        if ["sh", "bat", "cmd", "ps1", "vbs", "js", "command", "py", "pl"].contains(ext) { f.append(.script) }
+        if ["zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz", "iso"].contains(ext) { f.append(.archive) }
+        return f
+    }
+}
+
 public struct VMReadReport: Sendable {
+    public var entries: [VMEntry] = []
+    public var truncated = false
     public var sha256: String, filesystem: String
     public var bytes: Int64, files: Int
     public var autorun: Int, doubleExtension: Int, executables: Int, scripts: Int, archives: Int, malware: Int
@@ -103,9 +132,18 @@ public enum VMRead {
     static func parse(_ o: [String: Any]) -> VMReadReport {
         let f = o["findings"] as? [String: Any] ?? [:]
         func n(_ k: String) -> Int { (f[k] as? Int) ?? 0 }
-        return VMReadReport(sha256: o["sha256"] as? String ?? "?", filesystem: o["filesystem"] as? String ?? "unknown", bytes: (o["bytes"] as? Int64) ?? Int64(o["bytes"] as? Int ?? 0),
+        let malwareList = o["malware"] as? [String] ?? []
+        let malwarePaths = Set(malwareList.compactMap { $0.components(separatedBy: " => ").first })
+        let entries = (o["entries"] as? [[String: Any]] ?? []).compactMap { e -> VMEntry? in
+            guard let p = e["p"] as? String else { return nil }
+            let size = (e["s"] as? Int64) ?? Int64(e["s"] as? Int ?? 0)
+            return VMEntry(path: p, size: size, flags: VMEntry.flags(for: p, malwarePaths: malwarePaths))
+        }
+        var rep = VMReadReport(sha256: o["sha256"] as? String ?? "?", filesystem: o["filesystem"] as? String ?? "unknown", bytes: (o["bytes"] as? Int64) ?? Int64(o["bytes"] as? Int ?? 0),
                             files: o["files"] as? Int ?? 0, autorun: n("autorunInf"), doubleExtension: n("doubleExtension"), executables: n("executables"), scripts: n("scripts"),
-                            archives: n("archives"), malware: n("malwareSignatures"), malwareNames: o["malware"] as? [String] ?? [], officialSignatures: o["officialSignatures"] as? Bool ?? false)
+                            archives: n("archives"), malware: n("malwareSignatures"), malwareNames: malwareList, officialSignatures: o["officialSignatures"] as? Bool ?? false)
+        rep.entries = entries; rep.truncated = o["truncated"] as? Bool ?? false
+        return rep
     }
 
     /// Temporary image location inside the user's cache folder (the helper only writes new files under /Users/).

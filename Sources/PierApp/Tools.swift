@@ -10,11 +10,12 @@ import PierCore
     @Published var outputTitle = ""
     @Published var output = ""
     @Published var showOutput = false
+    @Published var explorerReport: VMReadReport?
     @Published var showFormat = false
     @Published var showVault = false
     @Published var showPair = false
 
-    func show(_ title: String, _ text: String) { outputTitle = title; output = text; showOutput = true }
+    func show(_ title: String, _ text: String, report: VMReadReport? = nil) { outputTitle = title; output = text; explorerReport = report; showOutput = true }
 
     func eject(_ dx: Diagnosis) {
         guard let whole = dx.device.bsdNames.compactMap({ SafeEject.wholeDisk(of: $0) }).first else { status = "No disk to eject."; return }
@@ -95,7 +96,7 @@ import PierCore
         Task {
             let r = await VMRead.read(wholeDisk: whole, deviceName: dx.device.name)
             running = false; status = ""
-            switch r { case .success(let rep): show("Read through the mini-VM", rep.text); case .failure(let e): show("Read through the mini-VM", e.localizedDescription) }
+            switch r { case .success(let rep): show("Read through the mini-VM", rep.text, report: rep); case .failure(let e): show("Read through the mini-VM", e.localizedDescription) }
         }
     }
 
@@ -166,7 +167,7 @@ struct FormatSheet: View {
                     Task { let r = await HelperClient.shared.format(wholeDisk: whole, target: m.target, label: m.label); m.busy = false; m.log = (r.log ?? "") + (r.error.map { "\n" + $0 } ?? "") }
                 }.disabled(m.confirm != "ERASE" || m.busy || whole == nil).keyboardShortcut(.defaultAction)
             }
-        }.padding(22).frame(width: 520)
+        }.padding(22).frame(width: 640)
     }
 }
 
@@ -199,7 +200,8 @@ struct OutputSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(tools.outputTitle).font(.title2.bold())
-            ScrollView { Text(tools.output).font(.system(.body, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }.frame(minHeight: 160, maxHeight: 360)
+            ScrollView { Text(tools.output).font(.system(.body, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }.frame(minHeight: 160, maxHeight: tools.explorerReport == nil ? 360 : 200)
+            if let r = tools.explorerReport { Text("Files in the mini-VM").font(.headline); VMExplorerView(report: r).frame(height: 300) }
             HStack { Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(tools.output, forType: .string) }; Spacer(); Button("Close") { tools.showOutput = false }.keyboardShortcut(.defaultAction) }
         }.padding(22).frame(width: 520)
     }

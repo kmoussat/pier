@@ -8,6 +8,7 @@ struct AboutView: View {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("Pier").font(.largeTitle.bold())
             Text("Version \(version)").foregroundStyle(.secondary)
+            if UserDefaults.standard.bool(forKey: "developerMode") { Label("Developer mode is on", systemImage: "hammer.fill").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(Color.orange)).foregroundStyle(.black) }
             Text("Every drive, both ways.").italic()
             Divider().padding(.horizontal, 40)
             VStack(alignment: .leading, spacing: 4) {

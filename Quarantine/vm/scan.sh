@@ -23,10 +23,14 @@ DB="-d /opt/pier/pier-test.ndb"; OFFICIAL=false
 if [ -s /db/main.cvd ] || [ -s /db/main.cld ]; then DB="-d /db -d /opt/pier/pier-test.ndb"; OFFICIAL=true; fi
 clamscan -r --no-summary $DB "$W/x" >"$W/clam.log" 2>&1
 echo "PIER-VM-DEBUG: clamscan: $(head -c 300 $W/clam.log | tr "\n" "|")"
+# File listing for the explorer in the app (relative paths, sizes); capped at 5000 entries
+find "$W/x" -type f -exec stat -c '%s	%n' {} + 2>/dev/null | head -n 5000 | sed "s#	$W/x/#	#" | jq -R -s -M -c 'split("\n")[:-1] | map(split("\t")) | map({p: .[1], s: (.[0] | tonumber)})' > $W/entries.json 2>/dev/null
+[ -s $W/entries.json ] || echo '[]' > $W/entries.json
+TRUNC=false; [ "$FILES" -gt 5000 ] && TRUNC=true
 INFECTED=$(grep -c ' FOUND$' "$W/clam.log")
 FOUNDLIST=$(grep ' FOUND$' "$W/clam.log" | sed "s#$W/x/##; s/: / => /" | jq -M -R . | jq -M -s .)
 [ -n "$FOUNDLIST" ] || FOUNDLIST='[]'
 jq -nMc --arg sha "$SHA" --argjson size "$SIZE" --arg fs "$FS" --argjson rc "$RC" --argjson files "$FILES" \
   --argjson autorun "$AUTORUN" --argjson dbl "$DOUBLEEXT" --argjson exes "$EXES" --argjson scripts "$SCRIPTS" --argjson arch "$ARCH" \
-  --argjson infected "$INFECTED" --argjson found "$FOUNDLIST" --argjson official "$OFFICIAL" \
-  '{officialSignatures:$official, sha256:$sha, bytes:$size, filesystem:$fs, extractExit:$rc, files:$files, findings:{autorunInf:$autorun, doubleExtension:$dbl, executables:$exes, scripts:$scripts, archives:$arch, malwareSignatures:$infected}, malware:$found}'
+  --slurpfile entries $W/entries.json --argjson trunc "$TRUNC" --argjson infected "$INFECTED" --argjson found "$FOUNDLIST" --argjson official "$OFFICIAL" \
+  '{officialSignatures:$official, sha256:$sha, bytes:$size, filesystem:$fs, extractExit:$rc, files:$files, findings:{autorunInf:$autorun, doubleExtension:$dbl, executables:$exes, scripts:$scripts, archives:$arch, malwareSignatures:$infected}, malware:$found, entries:$entries[0], truncated:$trunc}'

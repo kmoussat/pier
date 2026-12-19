@@ -7,6 +7,7 @@ import PierCore
     @StateObject private var model = DiagModel()
     @StateObject private var android = AndroidModel()
     @AppStorage("showMenuBarIcon") private var showMenuBar = true
+    @AppStorage("developerMode") private var developerMode = false
 
     init() {
         // Headless helpers for testing: Pier --helper-status | --register-helper | --unregister-helper
@@ -42,7 +43,7 @@ import PierCore
             .commands { AboutCommand() }
         Window("About Pier", id: "about") { AboutView() }.windowResizability(.contentSize)
         Settings { SettingsView(model: model) }
-        MenuBarExtra(isInserted: $showMenuBar) { MenuBarView(model: model) } label: { Image(nsImage: MenuBarGlyph.image) }
+        MenuBarExtra(isInserted: $showMenuBar) { MenuBarView(model: model) } label: { HStack(spacing: 2) { Image(nsImage: MenuBarGlyph.image); if developerMode { Text("DEV").font(.system(size: 9, weight: .heavy)) } } }
             .menuBarExtraStyle(.window)
     }
 }

@@ -152,10 +152,18 @@ struct ContentView: View {
     @ObservedObject var android: AndroidModel
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
-    @AppStorage("developerMode") private var developerMode = false
+    @AppStorage("developerMode") private var developerModeSetting = false
+    private var developerMode: Bool { developerModeSetting || CommandLine.arguments.contains("--dev-image") }   // the launch flag never changes the saved setting
     @StateObject private var dev = DevImageModel()
     @StateObject private var bt = BluetoothModel()
     var body: some View {
+        VStack(spacing: 0) {   // the banner sits under the title bar so it never covers content
+            if developerMode { DeveloperBanner() }
+            mainContent
+        }
+    }
+
+    @ViewBuilder private var mainContent: some View {
         NavigationSplitView {
             VStack(spacing: 0) {
                 List(selection: $model.selection) {
@@ -198,13 +206,34 @@ struct ContentView: View {
             else if let dx = model.diagnoses.first(where: { $0.id == model.selection }) { DetailView(dx: dx, model: model) } else { EmptyState() }
         }
         .sheet(isPresented: $android.showPair) { ConnectSheet(android: android) }
+        .navigationTitle(developerMode ? "Pier - Developer Mode" : "Pier")
         .frame(minWidth: 820, minHeight: 520)
         .onAppear { model.start(); android.start(); bt.refreshRadio()
-            if let i = CommandLine.arguments.firstIndex(of: "--dev-image"), i + 1 < CommandLine.arguments.count { UserDefaults.standard.set(true, forKey: "developerMode"); dev.images.append(CommandLine.arguments[i + 1]); let sel = "image:" + CommandLine.arguments[i + 1]; Task { try? await Task.sleep(nanoseconds: 1_500_000_000); model.selection = sel } }
+            if let i = CommandLine.arguments.firstIndex(of: "--dev-image"), i + 1 < CommandLine.arguments.count { dev.images.append(CommandLine.arguments[i + 1]); let sel = "image:" + CommandLine.arguments[i + 1]; Task { try? await Task.sleep(nanoseconds: 1_500_000_000); model.selection = sel } }
             if CommandLine.arguments.contains("--open-connect") { android.showPair = true }
             if CommandLine.arguments.contains("--select-bluetooth") { Task { try? await Task.sleep(nanoseconds: 1_500_000_000); model.selection = "bluetooth" } }
             if CommandLine.arguments.contains("--open-about") { openWindow(id: "about") }; if CommandLine.arguments.contains("--open-settings") { openSettings() }
             if CommandLine.arguments.contains("--select-android") { Task { try? await Task.sleep(nanoseconds: 3_500_000_000); if let d = android.devices.first { model.selection = "android:" + d.id } } } }
         .toolbar { ToolbarItem { Button { model.refresh(force: true) } label: { Label("Refresh", systemImage: "arrow.clockwise") } } }
+    }
+}
+
+
+/// Shown whenever developer mode is on, so nobody mistakes a test session for normal use.
+struct DeveloperBanner: View {
+    @AppStorage("developerMode") private var developerMode = false
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "hammer.fill")
+            Text("DEVELOPER MODE").font(.caption.bold()).tracking(1)
+            Text("Disk images stand in for devices. Real devices blocked by a policy stay blocked.").font(.caption).lineLimit(1)
+            Spacer()
+            Button("Turn off") { developerMode = false }.buttonStyle(.link).font(.caption.bold()).foregroundStyle(.black)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(Color.orange, ignoresSafeAreaEdges: [])   // do not paint the title bar area behind the window buttons
+        .foregroundStyle(.black)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Developer mode is on")
     }
 }

@@ -5,9 +5,11 @@ struct MenuBarView: View {
     @ObservedObject var model: DiagModel
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    @AppStorage("developerMode") private var developerMode = false
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Pier").font(.headline)
+            if developerMode { Label("Developer mode is on", systemImage: "hammer.fill").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(Color.orange)).foregroundStyle(.black) }
             if model.diagnoses.isEmpty { Text("No USB storage device").foregroundStyle(.secondary) }
             ForEach(model.diagnoses) { dx in
                 HStack(spacing: 8) {
