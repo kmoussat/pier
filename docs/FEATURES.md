@@ -1,4 +1,4 @@
-# Feature status (v0.2.0, 2026-12-18)
+# Feature status (v0.4.0, 2026-12-19)
 
 Legend: DONE = built and tested here (unit tests or a real run); PARTIAL = built, some part untested; NOT DONE = reason given.
 
@@ -21,12 +21,15 @@ Legend: DONE = built and tested here (unit tests or a real run); PARTIAL = built
 | Android over ADB: browse (back/forward/up, breadcrumbs, places, filter, sortable columns), multi-select, download, delete, send | DONE | `AndroidADB`, app | real Pixel over USB and Wi-Fi; selection and double-click verified by UI test |
 | Android drag and drop: Finder to phone, phone to Finder (single item, files up to 64 MB; folders and bigger files use Download) | DONE (single item) | `AndroidDetailView` | `spike/diag/ui-drag-test.sh` with synthetic mouse drags, both directions |
 | Wi-Fi scanner: find phones on the LAN, identify by Bonjour/ADB, host name, IEEE vendor, ports; manual address kept | DONE | `NetworkScanner`, `ConnectSheet`, `pier network` | real LAN (router, extender, TV box, a Galaxy phone identified); 7 unit tests |
-| Bluetooth | PLAN ONLY | `docs/BLUETOOTH.md` | adapter was off; nothing built |
-| Android photo import with duplicate detection, folder backup | PARTIAL | `AndroidImport`, `pier android import`, app buttons | built, not run against the phone's photos |
-| Android wireless pairing | PARTIAL | `pier android pair/connect`, app sheet | built, not run |
+| Bluetooth: nearby and paired list, live scan, classifier, security notes, pairing, Send file (OPP), Disconnect, Forget | DONE (tested on a Pixel 9 Pro) | `BluetoothScanner`, `BluetoothPairing`, `BluetoothOPP`, `BluetoothManage`, app section | pairing with code comparison (phone-started), OPP send from CLI and from the app button, Forget; large files, diagnostics and file receiving NOT built |
+| Android photo import with duplicate detection, folder backup | PARTIAL | `AndroidImport`, `pier android import`, app buttons | built; not run against the phone yet |
+| Android wireless pairing | PARTIAL | `pier android pair/connect`, app sheet | connect over ADB Wi-Fi tested earlier; the pairing-code flow in the app is not tested; the phone needs Wireless debugging on again |
 | Quarantine inspect (no network, stdin image, 7-Zip) | DONE | `Quarantine/`, `Scripts/quarantine-scan.sh` | test image, official ClamAV database |
 | Official ClamAV database, controlled update channel | DONE | `Quarantine/update-db.sh` (separate network container, read-only volume for scanning) | real download and scan |
 | Release with macOS quarantine flag | DONE | `Quarantine/release.sh` | test image: flagged file and autorun removed, flag set |
+| Mini-VM copy-out (guest extraction, host-side safe write, quarantine flag) | PARTIAL | `VMExtract`, `VMRead.copyOut`, explorer button | CLI and a disk image: two files, folder structure kept, no overwrite, unsafe names refused; folder row selection tested; Cmd-click multi-select NOT tested (could not hold a modifier key from the test tools); real drive not tested |
+| Mini-VM explorer: folders, breadcrumbs, text filter, Only flagged | DONE (disk image) | `VMExplorerView` | filter tested ("readme" shows one file), folder open, Only flagged; multi-select as above |
+| Developer Mode: Settings tab with confirmation and what-it-does text | DONE | `DeveloperSettingsTab` | GUI: off by default, Cancel keeps it off, on and off change the window title |
 | Helper: format, repair, rescue with policy and USB-only gates | PARTIAL | `PierHelper` | gates tested by refusals; destructive paths tested via the CLI on disk images |
 | Languages: English, French, Spanish, German | PARTIAL | `Resources/*.lproj` | core diagnostics fully; app labels partly; not reviewed by native speakers |
 | VoiceOver | PARTIAL | labels on key controls | no full pass done |

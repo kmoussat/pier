@@ -14,7 +14,10 @@ The app is universal (arm64 + x86_64) and ad-hoc signed; the package is not sign
 ## Uninstall
 `/Applications/Pier.app/Contents/Resources/uninstall.sh [--purge]`: stops Pier, unregisters the helper, unmounts `/Volumes/Pier-*`, removes the app and the package receipt.
 
-## With a paid Apple Developer ID (not available yet)
+## Signing and notarization: out of scope (decided by Ken, 2026-12-19)
+No Developer ID and no notarization for now. The paid-account steps below are kept only as reference.
+
+### Reference only: with a paid Apple Developer ID
 Set `APP_SIGN_ID="Developer ID Application: ..."` and `PKG_SIGN_ID="Developer ID Installer: ..."`, add the hardened runtime (`--options runtime`) and entitlements for the helper and tools, then `xcrun notarytool submit ... --wait` and `xcrun stapler staple`. Tighten the helper's XPC requirement from the app identifier to identifier plus team ID. See `~/.claude/shared/MAC_APP_RELEASE_CONTEXT.md` for the standard recipe.
 
 ## Tested (2026-12-18, Apple Silicon, macOS 26)
@@ -25,3 +28,8 @@ Fresh install and upgrade via `installer -pkg` (both succeeded); helper register
 - Signed with an Apple Development certificate (free account, team id stable): after the first approval, upgrades 0.3.2 to 0.3.3 to 0.3.4 (each with a changed helper binary) needed no new approval. The installer's postinstall removes the launchd job; registering again (`Pier --register-helper`, or the app does it by itself at launch when the helper does not answer) recreates it and the new helper runs.
 - Build with `SIGN_ID=<certificate sha-1 hash> Scripts/build-app.sh` (use the hash: two certificates may share a name). Without SIGN_ID the build is ad-hoc and users must re-approve after each upgrade.
 - Switching from ad-hoc to a certificate (or back) counts as a new identity: one re-approval.
+
+
+## Release channels (decided 2026-12-19)
+- There is one build. Developer Mode is a switch in Settings > Developer (off by default, with a confirmation step); there are no separate official and developer packages.
+- Developer Mode only adds test-image features and the mini-VM explorer and copy-out for disk images. It never changes how real devices are gated.
