@@ -69,7 +69,15 @@ import PierCore
     func checkHelper() {
         helperState = HelperClient.shared.state
         guard helperState == .enabled else { helperReachable = true; return }
-        Task { helperReachable = await HelperClient.shared.reachable() }
+        Task {
+            var ok = await HelperClient.shared.reachable()
+            if !ok {   // after an upgrade the installer removes the launchd job; registering again recreates it (no new approval is needed with a stable signature)
+                try? HelperClient.shared.register()
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                ok = await HelperClient.shared.reachable()
+            }
+            helperReachable = ok
+        }
     }
 
     func repairHelper() {

@@ -19,3 +19,9 @@ Set `APP_SIGN_ID="Developer ID Application: ..."` and `PKG_SIGN_ID="Developer ID
 
 ## Tested (2026-12-18, Apple Silicon, macOS 26)
 Fresh install and upgrade via `installer -pkg` (both succeeded); helper registers and answers over XPC after each; helper refuses internal disks and policy-blocked disks. Not tested: a clean Mac that never had Pier, Intel hardware, notarization.
+
+## Helper survives upgrades only with a stable signing identity (tested 2026-12-19)
+- Ad-hoc signed helper: every rebuild or upgrade is killed by launchd (`OS_REASON_CODESIGNING`) until the user switches pier-helper off and on again in Login Items & Extensions.
+- Signed with an Apple Development certificate (free account, team id stable): after the first approval, upgrades 0.3.2 to 0.3.3 to 0.3.4 (each with a changed helper binary) needed no new approval. The installer's postinstall removes the launchd job; registering again (`Pier --register-helper`, or the app does it by itself at launch when the helper does not answer) recreates it and the new helper runs.
+- Build with `SIGN_ID=<certificate sha-1 hash> Scripts/build-app.sh` (use the hash: two certificates may share a name). Without SIGN_ID the build is ad-hoc and users must re-approve after each upgrade.
+- Switching from ad-hoc to a certificate (or back) counts as a new identity: one re-approval.

@@ -10,7 +10,7 @@ final class Helper: NSObject, PierHelperProtocol, NSXPCListenerDelegate {
         return true
     }
 
-    func version(reply: @escaping (String) -> Void) { reply("0.1.0") }
+    func version(reply: @escaping (String) -> Void) { reply("0.1.2") }
 
     func deepProbe(vid: Int, pid: Int, reply: @escaping (Data?) -> Void) {
         // Only for a USB mass-storage device that is really present now.
