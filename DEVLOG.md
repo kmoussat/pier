@@ -62,3 +62,9 @@ Record every step: what, command, result, how to undo. No secrets.
 - Lesson for future GUI tests: button coordinates read from `screenprobe ax` can go stale between calls (list reflow after a download finished, filter changes, etc.); re-query the element's position with `screenprobe at` immediately before each click rather than reusing an earlier coordinate.
 - Wireless debugging port changes every time it's re-enabled on the phone (this run: 39389); always ask Ken for the current IP:port from the phone's screen rather than reusing a cached one.
 - Cmd-click multi-select in the mini-VM explorer still not testable: no tool here can hold a modifier key during a click.
+
+## 2026-12-20: Scratch cleanup, v0.4.1 built and released, project marked complete
+- Cleared all session scratch files except GUI-test screenshots (174M -> 11M).
+- Rebuilt a fresh package (0.4.1, same signing identity as 0.3.2+) to match the current source (Developer Mode Settings tab, mini-VM copy-out, Android verification work weren't in the installed 0.4.0). Installed and verified: version string correct, helper self-registers after install (no manual toggle needed), Developer Mode off by default on a fresh install.
+- Tagged v0.4.1 and published a public GitHub release (kmoussat/pier) with the .pkg attached and release notes summarising the app, highlights and known limitations (unsigned/unnotarized, Intel untested on real hardware, a few features still partial).
+- Ken: "we can mark this project as complete" - no further open task from this session; remaining items (see docs/FEATURES.md "Not built" section, Bluetooth diagnostics/large-file/receive, multi-select testing, Intel hardware, translations review) are follow-ups for a future session, not blockers.
