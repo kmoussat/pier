@@ -31,9 +31,12 @@ struct SettingsView: View {
             Form {
                 Toggle("VM mode: scan a drive in the mini-VM before mounting it", isOn: $vmMode)
                 Text("The drive is copied read-only into a temporary image and inspected inside an isolated Linux VM (no network, nothing mounted on this Mac). Pier mounts it only if nothing suspicious is found, or after you confirm. Needs the helper. Takes about as long as reading the whole drive.").font(.caption).foregroundStyle(.secondary)
-                Toggle("Developer mode: use disk images as test devices", isOn: $developerMode)
-                Text("Adds a Test images section to the sidebar. You open a raw disk image (NTFS, ext, FAT, exFAT...) and run the same tools on it: read it through the mini-VM, mount it read/write with FUSE-T. It tests Pier itself. It does not lift any policy: a real device blocked by device control stays blocked and is never attached to a VM.").font(.caption).foregroundStyle(.secondary)
             }.formStyle(.grouped).tabItem { Label("Safety", systemImage: "shield.lefthalf.filled") }
+
+            DeveloperSettingsTab()
+                .tabItem { Label("Developer", systemImage: "hammer") }
+
+
 
             Form {
                 LabeledContent("Helper status", value: model.helperState.rawValue)
@@ -51,7 +54,45 @@ struct SettingsView: View {
                 Text("Pier sends nothing anywhere. Diagnostics stay on this Mac unless you press Copy diagnostics. Serial numbers are never included.").font(.caption).foregroundStyle(.secondary)
                 Text("Pier never tries to get around a policy: devices that a policy blocks are not mounted, not attached to virtual machines and not read.").font(.caption).foregroundStyle(.secondary)
             }.formStyle(.grouped).tabItem { Label("Privacy", systemImage: "hand.raised") }
-        }.frame(width: 540, height: 340)
+        }.frame(width: 540, height: 420)
+    }
+}
+
+/// Developer mode: a deliberate switch with a plain explanation. It only adds test-image features; it never changes how real devices are gated.
+@MainActor final class DeveloperConfirm: ObservableObject { @Published var confirming = false }
+
+struct DeveloperSettingsTab: View {
+    @AppStorage("developerMode") private var developerMode = false
+    @StateObject private var conf = DeveloperConfirm()
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: Binding(get: { developerMode }, set: { on in if on { conf.confirming = true } else { developerMode = false } })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Developer Mode").font(.headline)
+                        Text(developerMode ? "On: the window and menu bar show DEVELOPER MODE" : "Off").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Section("What it does") {
+                Text("Adds a Test images section: open a raw disk image (for example a copy of a USB stick) and use the same tools on it: read it through the mini-VM, copy files out, mount read/write with FUSE-T.")
+                Text("Use it to test Pier itself, or to work on images you already have.")
+            }
+            Section("What it does not do") {
+                Text("It does not change how real devices are handled. A device that a policy on this Mac blocks stays blocked: Pier does not read it, mount it or pass it to a virtual machine.")
+                Text("It does not turn off any safety check, and it never sends anything over the network.")
+            }
+            Section("Your responsibility") {
+                Text("Developer Mode is for testing and learning. Use it on your own machines and on images you are allowed to handle. Do not use it to get around your organisation's device controls.")
+            }
+        }
+        .formStyle(.grouped)
+        .confirmationDialog("Turn on Developer Mode?", isPresented: $conf.confirming, titleVisibility: .visible) {
+            Button("Turn on Developer Mode") { developerMode = true }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Pier will show the DEVELOPER MODE bar and enable test-image features. Device blocks by policy are unchanged.")
+        }
     }
 }
 
