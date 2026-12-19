@@ -57,8 +57,13 @@ import PierCore
     /// Send one file to a paired phone (Object Push). The phone asks you to accept it.
     func send(_ d: BTDevice) {
         guard let a = d.address else { return }
-        let panel = NSOpenPanel(); panel.message = "Choose a file to send to \(d.name) over Bluetooth (slow: about 1-2 Mbit/s, fine for photos and documents)"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        var chosen: URL?
+        if let i = CommandLine.arguments.firstIndex(of: "--bt-test-file"), i + 1 < CommandLine.arguments.count { chosen = URL(fileURLWithPath: CommandLine.arguments[i + 1]) }   // test hook: skips the file panel
+        else {
+            let panel = NSOpenPanel(); panel.message = "Choose a file to send to \(d.name) over Bluetooth (slow: about 1-2 Mbit/s, fine for photos and documents)"
+            if panel.runModal() == .OK { chosen = panel.url }
+        }
+        guard let url = chosen else { return }
         let o = BluetoothOPP(); opp = o; progress = 0; activity = "Sending \(url.lastPathComponent) to \(d.name)..."
         o.status = { [weak self] m in Task { @MainActor in self?.activity = m } }
         o.progress = { [weak self] f in Task { @MainActor in self?.progress = f } }
