@@ -6,6 +6,7 @@ public struct VMReadReport: Sendable {
     public var autorun: Int, doubleExtension: Int, executables: Int, scripts: Int, archives: Int, malware: Int
     public var malwareNames: [String]
     public var officialSignatures: Bool
+    public var engine: String = "Docker"
     public var verdict: String {
         if malware > 0 { return "Malware signatures matched: do not open these files." }
         if autorun + doubleExtension > 0 { return "Suspicious items found (autorun or disguised file names): be careful." }
@@ -14,7 +15,7 @@ public struct VMReadReport: Sendable {
     }
     public var text: String {
         """
-        Read through the mini-VM (no network, nothing mounted on this Mac)
+        Read through the mini-VM (\(engine); no network, nothing mounted on this Mac)
         Filesystem: \(filesystem)   Files: \(files)   Size: \(bytes) bytes
         SHA-256 of the image: \(sha256)
         Autorun files: \(autorun)   Disguised names (e.g. .pdf.exe): \(doubleExtension)
@@ -35,7 +36,7 @@ public enum VMRead {
         case noDocker, noScript, imaging(String), guest(String)
         public var errorDescription: String? {
             switch self {
-            case .noDocker: "Docker Desktop is needed for the mini-VM and was not found. Install and start it, then try again."
+            case .noDocker: "The mini-VM is not available: this build has no embedded Linux guest and Docker Desktop was not found."
             case .noScript: "The quarantine scanner is missing from this Pier build."
             case .imaging(let m): m
             case .guest(let m): "The mini-VM scan failed: \(m)"
@@ -47,6 +48,34 @@ public enum VMRead {
         ["/usr/local/bin/docker", "/opt/homebrew/bin/docker", "/Applications/Docker.app/Contents/Resources/bin/docker"].first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
+    /// The embedded Linux guest (Apple Virtualization framework): tool, kernel, initramfs and optional signature disk. No Docker needed.
+    public struct Embedded: Sendable { public var tool: String, kernel: String, initrd: String, db: String? }
+    public static func embedded() -> Embedded? {
+        let fm = FileManager.default
+        let support = NSHomeDirectory() + "/Library/Application Support/Pier/VM"
+        var roots: [(tool: String, assets: String)] = []
+        if let r = Bundle.main.resourcePath { roots.append((r + "/../Helpers/pier-vm", r + "/VM")) }
+        let cwd = fm.currentDirectoryPath
+        roots.append((cwd + "/.build/debug/pier-vm", cwd + "/ThirdParty/vm")); roots.append((cwd + "/.build/release/pier-vm", cwd + "/ThirdParty/vm"))
+        for r in roots where fm.isExecutableFile(atPath: r.tool) && fm.fileExists(atPath: r.assets + "/Image") && fm.fileExists(atPath: r.assets + "/initramfs") {
+            let dbCandidates = [support + "/clamdb.img", r.assets + "/clamdb.img"]
+            return Embedded(tool: r.tool, kernel: r.assets + "/Image", initrd: r.assets + "/initramfs", db: dbCandidates.first { fm.fileExists(atPath: $0) })
+        }
+        return nil
+    }
+
+    static func scanEmbedded(_ e: Embedded, image: String) -> Result<VMReadReport, Failure> {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: e.tool)
+        p.arguments = [e.kernel, e.initrd, image] + (e.db.map { [$0] } ?? []) + ["--timeout", "900"]
+        let out = Pipe(), err = Pipe(); p.standardOutput = out; p.standardError = err
+        do { try p.run() } catch { return .failure(.guest(error.localizedDescription)) }
+        let data = out.fileHandleForReading.readDataToEndOfFile(); let e2 = err.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        guard p.terminationStatus == 0, let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return .failure(.guest(String(decoding: e2, as: UTF8.self).split(separator: "\n").first.map(String.init) ?? "no report"))
+        }
+        var r = parse(o); r.engine = "embedded Linux VM"; return .success(r)
+    }
+
     public static func scannerScript() -> String? {
         let fm = FileManager.default
         var candidates = [Bundle.main.resourcePath.map { $0 + "/Scripts/quarantine-scan.sh" }].compactMap { $0 }
@@ -56,6 +85,7 @@ public enum VMRead {
 
     /// Scans an existing image (also used by the tests and the command line).
     public static func scan(image: String) -> Result<VMReadReport, Failure> {
+        if let e = embedded() { let r = scanEmbedded(e, image: image); if case .success = r { return r } }   // fall back to Docker if the embedded VM fails
         guard let docker = dockerPath() else { return .failure(.noDocker) }
         guard let script = scannerScript() else { return .failure(.noScript) }
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash"); p.arguments = [script, image]
@@ -88,7 +118,7 @@ public enum VMRead {
 
     /// Full flow for a connected drive: read-only image through the helper, scan in the mini-VM, delete the image.
     public static func read(wholeDisk: String, deviceName: String) async -> Result<VMReadReport, Failure> {
-        if dockerPath() == nil { return .failure(.noDocker) }
+        if dockerPath() == nil && embedded() == nil { return .failure(.noDocker) }
         let img = temporaryImagePath(name: deviceName)
         defer { try? FileManager.default.removeItem(atPath: img) }
         let r = await HelperClient.shared.rescue(source: wholeDisk, destination: img)

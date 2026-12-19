@@ -1,0 +1,16 @@
+#!/bin/sh
+# Pier mini-VM guest init (runs as PID 1 inside the embedded Linux VM). No network device exists. Report goes to the console between markers.
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+/bin/busybox --install -s /bin 2>/dev/null
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev
+modprobe virtio_pci 2>/dev/null; modprobe virtio_blk 2>/dev/null; modprobe vfat 2>/dev/null
+i=0; while [ ! -b /dev/vda ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+[ -b /dev/vda ] || { echo "PIER-VM-ERROR: no disk"; ls /dev | tr "\n" " "; cat /proc/partitions; dmesg | tail -15; poweroff -f; }
+mkdir -p /db /work /tmp; chmod 1777 /tmp
+[ -b /dev/vdb ] && mount -t vfat -o ro /dev/vdb /db 2>/work/mount.err
+echo "PIER-VM-DEBUG: $(cat /work/mount.err 2>/dev/null) vdb=$([ -b /dev/vdb ] && echo yes || echo no) fs=$(tr "\n" " " </proc/filesystems | cut -c1-120)"
+echo "PIER-VM-REPORT-BEGIN"
+/opt/pier/scan.sh /dev/vda
+echo "PIER-VM-REPORT-END"
+sync; sleep 1
+poweroff -f

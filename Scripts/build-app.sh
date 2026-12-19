@@ -22,6 +22,11 @@ cat > "$APP/Contents/Library/LaunchDaemons/io.github.kmoussat.pier.helper.plist"
 PL
 cp -R "$BIN"/Pier_PierCore.bundle "$APP/Contents/Resources/" 2>/dev/null || true
 mkdir -p "$APP/Contents/Resources/Scripts"; cp Scripts/quarantine-scan.sh "$APP/Contents/Resources/Scripts/"; cp -R Quarantine "$APP/Contents/Resources/Quarantine"
+if [ -f ThirdParty/vm/Image ] && [ -f ThirdParty/vm/initramfs ]; then   # embedded mini-VM guest (kernel + initramfs; the signature disk lives in Application Support)
+  swift build -c release --product pier-vm >/dev/null 2>&1 || true
+  cp .build/release/pier-vm "$APP/Contents/Helpers/pier-vm" && codesign --force --sign - --entitlements Installer/vm.entitlements "$APP/Contents/Helpers/pier-vm"
+  mkdir -p "$APP/Contents/Resources/VM"; cp ThirdParty/vm/Image ThirdParty/vm/initramfs "$APP/Contents/Resources/VM/"
+fi
 cp Resources/Pier.icns "$APP/Contents/Resources/Pier.icns"
 cp -R Resources/App/*.lproj "$APP/Contents/Resources/"
 # libusb is linked dynamically from Homebrew; bundle a copy so the app runs without it.
@@ -56,7 +61,7 @@ cat > "$APP/Contents/Info.plist" <<PL
 PL
 codesign --force --sign - "$APP/Contents/Frameworks/"*.dylib 2>/dev/null || true
 for h in "$APP/Contents/Helpers/"*; do
-  case "$(basename "$h")" in pier-helper) codesign --force --sign - --identifier io.github.kmoussat.pier.helper "$h";; *) codesign --force --sign - "$h";; esac
+  case "$(basename "$h")" in pier-helper) codesign --force --sign - --identifier io.github.kmoussat.pier.helper "$h";; pier-vm) codesign --force --sign - --entitlements Installer/vm.entitlements "$h";; *) codesign --force --sign - "$h";; esac
 done
 codesign --force --sign - "$APP"
 codesign -dv "$APP" 2>&1 | grep -E "Identifier|Signature" || true

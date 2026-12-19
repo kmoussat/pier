@@ -31,3 +31,4 @@ Record every step: what, command, result, how to undo. No secrets.
 - 2026-12-19: Read-USB-through-mini-VM built (VMRead.swift, Tools button, pier vmread IMAGE, scripts bundled, NSBluetoothAlwaysUsageDescription added); image test passed; 42 tests pass; real-drive path untested.
 - 2026-12-19 20:40: 0.3.0 installed; helper exit 78 after upgrade; ran Repair (unregister, bootout, register). Waiting for Ken to re-toggle pier-helper in Login Items.
 - 2026-12-19: VZ mini-VM spike passed (Alpine kernel+7zip, read-only virtio disk, 7 files listed, 0.74 s, no Docker); see docs/VM_SPIKE.md. Helper Repair run: unregistered, register needs Ken re-toggle.
+- 2026-12-19: Embedded mini-VM integrated (pier-vm, VMRead embedded-first, build-vm-guest.sh); official ClamAV via FAT sig disk; 12 s on test image; pkg 0.3.1 built not installed. Helper re-registered after Ken toggle: ping 0.1.0.
