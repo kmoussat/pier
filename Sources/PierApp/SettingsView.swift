@@ -78,6 +78,11 @@ struct DeveloperSettingsTab: View {
                 Text("Adds a Test images section: open a raw disk image (for example a copy of a USB stick) and use the same tools on it: read it through the mini-VM, copy files out, mount read/write with FUSE-T.")
                 Text("Use it to test Pier itself, or to work on images you already have.")
             }
+            Section("Where the mini-VM works") {
+                Text("Disk images you open: read them through the mini-VM, copy files out, mount read/write with FUSE-T.")
+                Text("USB drives that macOS shows as a disk and that no policy blocks: the same mini-VM button works on the device page.")
+                Text("Devices a policy blocks, or devices with no disk: the mini-VM is off. Pier never passes a USB device into a virtual machine.")
+            }
             Section("What it does not do") {
                 Text("It does not change how real devices are handled. A device that a policy on this Mac blocks stays blocked: Pier does not read it, mount it or pass it to a virtual machine.")
                 Text("It does not turn off any safety check, and it never sends anything over the network.")
