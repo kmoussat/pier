@@ -24,7 +24,7 @@ cp -R "$BIN"/Pier_PierCore.bundle "$APP/Contents/Resources/" 2>/dev/null || true
 mkdir -p "$APP/Contents/Resources/Scripts"; cp Scripts/quarantine-scan.sh "$APP/Contents/Resources/Scripts/"; cp -R Quarantine "$APP/Contents/Resources/Quarantine"
 if [ -f ThirdParty/vm/Image ] && [ -f ThirdParty/vm/initramfs ]; then   # embedded mini-VM guest (kernel + initramfs; the signature disk lives in Application Support)
   swift build -c release --product pier-vm >/dev/null 2>&1 || true
-  cp .build/release/pier-vm "$APP/Contents/Helpers/pier-vm" && codesign --force --sign - --entitlements Installer/vm.entitlements "$APP/Contents/Helpers/pier-vm"
+  cp .build/release/pier-vm "$APP/Contents/Helpers/pier-vm" && codesign --force --sign "${SIGN_ID:--}" --entitlements Installer/vm.entitlements "$APP/Contents/Helpers/pier-vm"
   mkdir -p "$APP/Contents/Resources/VM"; cp ThirdParty/vm/Image ThirdParty/vm/initramfs "$APP/Contents/Resources/VM/"
 fi
 cp Resources/Pier.icns "$APP/Contents/Resources/Pier.icns"
@@ -59,11 +59,11 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string><string>es</string><string>de</string></array>
 </dict></plist>
 PL
-codesign --force --sign - "$APP/Contents/Frameworks/"*.dylib 2>/dev/null || true
+codesign --force --sign "${SIGN_ID:--}" "$APP/Contents/Frameworks/"*.dylib 2>/dev/null || true
 for h in "$APP/Contents/Helpers/"*; do
-  case "$(basename "$h")" in pier-helper) codesign --force --sign - --identifier io.github.kmoussat.pier.helper "$h";; pier-vm) codesign --force --sign - --entitlements Installer/vm.entitlements "$h";; *) codesign --force --sign - "$h";; esac
+  case "$(basename "$h")" in pier-helper) codesign --force --sign "${SIGN_ID:--}" --identifier io.github.kmoussat.pier.helper "$h";; pier-vm) codesign --force --sign "${SIGN_ID:--}" --entitlements Installer/vm.entitlements "$h";; *) codesign --force --sign "${SIGN_ID:--}" "$h";; esac
 done
-codesign --force --sign - "$APP"
+codesign --force --sign "${SIGN_ID:--}" "$APP"
 codesign -dv "$APP" 2>&1 | grep -E "Identifier|Signature" || true
 mkdir -p "$FINAL"; rsync -a --delete "$APP/" "$FINAL/"; rm -rf dist/.staging
 echo "built $FINAL"
