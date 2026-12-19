@@ -17,14 +17,21 @@ public final class BluetoothPairing: NSObject, IOBluetoothDevicePairDelegate, @u
     }
     public func stop() { pair?.stop(); pair = nil }
 
-    public func devicePairingStarted(_ sender: Any!) { onProgress("Pairing started.") }
+    public func devicePairingStarted(_ sender: Any!) { NSLog("Pier: pairing started"); onProgress("Pairing started.") }
     public func devicePairingConnecting(_ sender: Any!) { onProgress("Connecting...") }
     public func devicePairingUserConfirmationRequest(_ sender: Any!, numericValue: BluetoothNumericValue) {
-        let ok = onConfirm(Int(numericValue))
-        (sender as? IOBluetoothDevicePair)?.replyUserConfirmation(ok)
+        NSLog("Pier: pairing confirmation requested (main thread: %d)", Thread.isMainThread ? 1 : 0)
+        // The dialog must run on the main thread; answer afterwards. Nothing is confirmed unless the user says so.
+        let ask = { [weak self] in
+            let ok = self?.onConfirm(Int(numericValue)) ?? false
+            NSLog("Pier: user answered %d", ok ? 1 : 0)
+            (sender as? IOBluetoothDevicePair)?.replyUserConfirmation(ok)
+        }
+        if Thread.isMainThread { ask() } else { DispatchQueue.main.async(execute: ask) }
     }
     public func devicePairingPINCodeRequest(_ sender: Any!) { onProgress("This device asks for a PIN code, which Pier does not support yet. Use System Settings > Bluetooth.") }
     public func devicePairingFinished(_ sender: Any!, error: IOReturn) {
+        NSLog("Pier: pairing finished, error %x", error)
         onFinished(error == kIOReturnSuccess ? nil : "Pairing failed or was refused (code \(String(error, radix: 16))).")
     }
 }
