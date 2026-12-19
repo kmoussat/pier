@@ -11,6 +11,8 @@ import PierCore
     @Published var manualCode = ""
     @Published var result = ""
     @Published var showOthers = false
+    @Published var selected: String?            // ip of the row the user picked to try a connection
+    @Published var tryPort = "5555"
 
     func scan() {
         scanning = true; status = "Scanning..."; result = ""
@@ -27,8 +29,14 @@ import PierCore
         result = "Connecting to \(d.displayName)..."
         Task.detached { let r = AndroidADB.connect(hostPort: "\(d.ip):\(port)"); await MainActor.run { self.result = r; android.refreshDevices() } }
     }
+    /// Attempts "adb connect ip:port" for any device the user picked, advertised or not (5555 is the classic tcpip port; Android 11+ wireless debugging uses a random port shown on the phone).
+    func tryConnect(_ d: NetDevice, android: AndroidModel) {
+        let port = Int(tryPort.trimmingCharacters(in: .whitespaces)) ?? 5555
+        result = "Trying \(d.ip):\(port)..."
+        Task.detached { let r = AndroidADB.connect(hostPort: "\(d.ip):\(port)"); await MainActor.run { self.result = r.isEmpty ? "No answer from \(d.ip):\(port)." : r; android.refreshDevices() } }
+    }
     func pair(_ d: NetDevice, android: AndroidModel) {
-        guard let port = d.adbPairingPort else { return }
+        guard let port = d.adbPairingPort ?? Int(tryPort.trimmingCharacters(in: .whitespaces)) else { return }   // not advertised: the port typed in the row (the pairing port shown on the phone)
         let c = code; result = "Pairing..."
         Task.detached { let r = AndroidADB.pair(hostPort: "\(d.ip):\(port)", code: c); await MainActor.run { self.result = r; self.code = ""; self.pairTarget = nil; android.refreshDevices() } }
     }
@@ -75,11 +83,20 @@ struct ConnectSheet: View {
                                 if d.adbConnectPort != nil { Button("Connect") { m.connect(d, android: android) } }
                                 else if d.adbPairingPort != nil { Button("Pair...") { m.pairTarget = d.ip } }
                                 else if d.kind == .androidPhone || d.kind == .phoneOrTablet { Text("Wireless debugging is not advertised").font(.caption).foregroundStyle(.orange) }
+                                Button(m.selected == d.ip ? "Hide" : "Try to connect...") { m.selected = (m.selected == d.ip ? nil : d.ip) }.font(.caption)
+                            }
+                            if m.selected == d.ip {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack { Text("Port").font(.callout); TextField("5555", text: $m.tryPort).textFieldStyle(.roundedBorder).frame(width: 80)
+                                        Button("Connect to \(d.ip)") { m.tryConnect(d, android: android) }.buttonStyle(.borderedProminent).tint(Theme.brand)
+                                        Button("Pair with a code...") { m.pairTarget = d.ip } }
+                                    Text("Android 11 and later: open Wireless debugging on the phone and use the port shown there (it changes). Older phones: 5555 after \"adb tcpip 5555\" over USB. This only tries to open an ADB session; the phone asks you to allow it.").font(.caption).foregroundStyle(.secondary)
+                                }.padding(.leading, 40)
                             }
                             if m.pairTarget == d.ip {
                                 HStack { TextField("Six-digit pairing code from the phone", text: $m.code).textFieldStyle(.roundedBorder).frame(width: 260); Button("Pair") { m.pair(d, android: android) }.disabled(m.code.count < 6); Button("Cancel") { m.pairTarget = nil } }.padding(.leading, 40)
                             }
-                        }.padding(.vertical, 3)
+                        }.padding(.vertical, 3).contentShape(Rectangle()).onTapGesture { m.selected = (m.selected == d.ip ? nil : d.ip) }
                     }
                     if shown.isEmpty { Text("No phone-like devices found. Turn on Wireless debugging on the phone, or tick \"Show all devices\".").foregroundStyle(.secondary) }
                 }.frame(minHeight: 180, maxHeight: 280)

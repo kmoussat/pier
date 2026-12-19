@@ -9,6 +9,8 @@ struct SettingsView: View {
     @AppStorage("refreshSeconds") private var refreshSeconds = 4.0
     @AppStorage("mountReadOnlyByDefault") private var readOnlyDefault = false
     @AppStorage("hideAppleDouble") private var hideAppleDouble = true
+    @AppStorage("vmMode") private var vmMode = false
+    @AppStorage("developerMode") private var developerMode = false
     @StateObject private var login = LoginState()
 
     var body: some View {
@@ -27,6 +29,13 @@ struct SettingsView: View {
             }.formStyle(.grouped).tabItem { Label("Devices", systemImage: "externaldrive") }
 
             Form {
+                Toggle("VM mode: scan a drive in the mini-VM before mounting it", isOn: $vmMode)
+                Text("The drive is copied read-only into a temporary image and inspected inside an isolated Linux VM (no network, nothing mounted on this Mac). Pier mounts it only if nothing suspicious is found, or after you confirm. Needs the helper. Takes about as long as reading the whole drive.").font(.caption).foregroundStyle(.secondary)
+                Toggle("Developer mode: use disk images as test devices", isOn: $developerMode)
+                Text("Adds a Test images section to the sidebar. You open a raw disk image (NTFS, ext, FAT, exFAT...) and run the same tools on it: read it through the mini-VM, mount it read/write with FUSE-T. It tests Pier itself. It does not lift any policy: a real device blocked by device control stays blocked and is never attached to a VM.").font(.caption).foregroundStyle(.secondary)
+            }.formStyle(.grouped).tabItem { Label("Safety", systemImage: "shield.lefthalf.filled") }
+
+            Form {
                 LabeledContent("Helper status", value: model.helperState.rawValue)
                 HStack {
                     Button("Enable helper") { model.enableHelper() }.disabled(model.helperState == .enabled)
@@ -42,7 +51,7 @@ struct SettingsView: View {
                 Text("Pier sends nothing anywhere. Diagnostics stay on this Mac unless you press Copy diagnostics. Serial numbers are never included.").font(.caption).foregroundStyle(.secondary)
                 Text("Pier never tries to get around a policy: devices that a policy blocks are not mounted, not attached to virtual machines and not read.").font(.caption).foregroundStyle(.secondary)
             }.formStyle(.grouped).tabItem { Label("Privacy", systemImage: "hand.raised") }
-        }.frame(width: 520, height: 300)
+        }.frame(width: 540, height: 340)
     }
 }
 

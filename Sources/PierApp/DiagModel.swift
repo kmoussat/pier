@@ -36,6 +36,19 @@ import PierCore
     func mount(_ dx: Diagnosis, partition: String, kind: FSKind) {
         busy = true; note = "Mounting \(partition)..."
         Task {
+            if UserDefaults.standard.bool(forKey: "vmMode"), let whole = SafeEject.wholeDisk(of: partition) {   // VM mode: inspect first
+                note = "VM mode: copying \(dx.device.name) read-only and scanning it in the mini-VM..."
+                switch await VMRead.read(wholeDisk: whole, deviceName: dx.device.name) {
+                case .failure(let e): busy = false; note = "VM mode could not scan the drive, so it was not mounted: \(e.localizedDescription)"; return
+                case .success(let rep):
+                    let clean = rep.malware == 0 && rep.autorun == 0 && rep.doubleExtension == 0
+                    if !clean {
+                        let a = NSAlert(); a.messageText = "The mini-VM found something suspicious"; a.informativeText = rep.text + "\n\nMount the drive anyway?"
+                        a.addButton(withTitle: "Do not mount"); a.addButton(withTitle: "Mount anyway")
+                        if a.runModal() != .alertSecondButtonReturn { busy = false; note = "Not mounted: " + rep.verdict; return }
+                    } else { note = "VM mode: " + rep.verdict + " Mounting..." }
+                }
+            }
             let r = await HelperClient.shared.mount(source: partition, fs: kind, volumeName: dx.device.name, readOnly: false)
             busy = false
             switch r {
@@ -108,7 +121,7 @@ import PierCore
             await MainActor.run {
                 self.cachedPolicy = policy; if cached == nil { self.cachedPolicyAt = Date() }
                 self.diagnoses = result; self.record(result)
-                if !(self.selection ?? "").hasPrefix("android:"), self.selection == nil || !result.contains(where: { $0.id == self.selection }) { self.selection = result.first?.id }
+                if !(self.selection ?? "").hasPrefix("android:"), !(self.selection ?? "").hasPrefix("image:"), self.selection == nil || !result.contains(where: { $0.id == self.selection }) { self.selection = result.first?.id }
             }
         }
     }

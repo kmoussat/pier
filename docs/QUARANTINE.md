@@ -41,3 +41,8 @@ Safety rules for any write path: policy-blocked devices are never attached; dirt
 - Tested: the 32 MB FAT32 test image (7 files, autorun, disguised name, test signature matched, official ClamAV database loaded). Not tested: a real USB drive through the helper (no unblocked drive available; the helper refuses the policy-blocked ones), large drives (the whole device is copied, so it needs free disk space about the size of the drive).
 - Needs Docker Desktop; the app says so if it is missing.
 - Not a bypass: a drive blocked by a device-control policy is refused before anything is read.
+
+## VM mode and developer mode (2026-12-19)
+- Settings > Safety > "VM mode": before Pier mounts a USB drive read/write it first reads the drive read-only into a temporary image and inspects it in the mini-VM. A clean verdict mounts it; anything suspicious (malware match, autorun, disguised file name) asks "Mount anyway?" with "Do not mount" as the default button. If the scan cannot run, the drive is not mounted.
+- Settings > Safety > "Developer mode": adds a "Test images" sidebar section. A raw disk image stands in for a device: "Read through mini-VM" and "Mount read/write (FUSE-T)" / Unmount work on it, in the GUI (tested: FAT32 image scanned, NTFS image mounted, a file written and removed, unmounted). This is how Pier's own build can be tested on a managed Mac. It is NOT a way to use a real device that device control blocks: such a device is never read, mounted or attached to a VM by Pier, and developer mode does not change that.
+- Launch flags for testing: `--dev-image PATH`, `--open-connect`.
