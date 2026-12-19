@@ -82,6 +82,7 @@ struct ConnectSheet: View {
                                 Text(d.confidence.rawValue).font(.caption2).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Color.gray.opacity(0.2)))
                                 if d.adbConnectPort != nil { Button("Connect") { m.connect(d, android: android) } }
                                 else if d.adbPairingPort != nil { Button("Pair...") { m.pairTarget = d.ip } }
+                                else if android.devices.contains(where: { $0.id.hasPrefix(d.ip + ":") }) { Label("Connected", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green) }
                                 else if d.kind == .androidPhone || d.kind == .phoneOrTablet { Text("Wireless debugging is not advertised").font(.caption).foregroundStyle(.orange) }
                                 Button(m.selected == d.ip ? "Hide" : "Try to connect...") { m.selected = (m.selected == d.ip ? nil : d.ip) }.font(.caption)
                             }

@@ -37,3 +37,14 @@ import Testing
         let clean = VMRead.parse(["findings": [:]]); #expect(clean.verdict == "Nothing suspicious found.")
     }
 }
+
+@Suite struct AndroidDedupeTests {
+    @Test func dropsBonjourDuplicate() {
+        let a = AndroidDevice(id: "192.168.1.16:46115", state: .device, model: "Pixel 9 Pro", transport: "wifi")
+        let b = AndroidDevice(id: "adb-ABC._adb-tls-connect._tcp", state: .device, model: "Pixel 9 Pro", transport: "wifi")
+        let usb = AndroidDevice(id: "47151FDAP", state: .device, model: "Pixel 9 Pro", transport: "usb")
+        #expect(AndroidADB.dedupe([a, b]).map(\.id) == ["192.168.1.16:46115"])
+        #expect(AndroidADB.dedupe([b]).count == 1)          // only the Bonjour entry: keep it
+        #expect(AndroidADB.dedupe([usb, a, b]).count == 2)  // a USB entry is a different transport and stays
+    }
+}

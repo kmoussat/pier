@@ -49,7 +49,15 @@ public enum AndroidADB {
             let wifi = parts[0].contains("._adb-tls") || parts[0].contains(":")
             out.append(AndroidDevice(id: parts[0], state: state, model: model, transport: wifi ? "wifi" : "usb"))
         }
-        return out
+        return dedupe(out)
+    }
+
+    /// adb lists a phone twice when it is connected by ip:port and also announced by Bonjour (adb-SERIAL._adb-tls-connect). Keep the ip:port entry.
+    public static func dedupe(_ list: [AndroidDevice]) -> [AndroidDevice] {
+        list.filter { d in
+            guard d.id.contains("._adb-tls") else { return true }
+            return !list.contains { $0.id != d.id && $0.model == d.model && $0.state == d.state && $0.id.contains(":") && !$0.id.contains("._adb-tls") }
+        }
     }
 
     public static func storage(_ d: AndroidDevice) -> AndroidStorage? {
